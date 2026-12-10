@@ -2,6 +2,7 @@ import type { ParsedDocx, DocxParagraph } from "@/lib/docx/parseDocx";
 import type { CheckReport, RuleResult, RuleStatus } from "./types";
 
 const REF_PHU_LUC_I = "Nghị định 30/2020/NĐ-CP, Phụ lục I";
+const REF_LUU_TRU = "Nghị định 30/2020/NĐ-CP, Phụ lục I; Luật Lưu trữ số 33/2024/QH15, Điều 17";
 
 const MM_TOLERANCE = 1.5;
 
@@ -52,6 +53,19 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
   const results: RuleResult[] = [];
   const { paragraphs, margins, pageWidthMm, pageHeightMm } = doc;
   const noiNhanIdx = findParagraphIndex(paragraphs, (t) => /n[ơo]i nh[ậa]n\s*:/i.test(t));
+  const noiNhanBlockIndexes = new Set<number>();
+  if (noiNhanIdx >= 0) {
+    noiNhanBlockIndexes.add(noiNhanIdx);
+    for (let i = noiNhanIdx + 1; i < paragraphs.length; i++) {
+      const t = normalize(paragraphs[i].text);
+      if (t.length === 0) continue;
+      if (t.startsWith("-")) {
+        noiNhanBlockIndexes.add(i);
+        continue;
+      }
+      break;
+    }
+  }
 
   // 1. Khổ giấy A4
   const isA4 = inRange(pageWidthMm, 210, 210, 3) && inRange(pageHeightMm, 297, 297, 3);
@@ -125,19 +139,6 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
     const s = stripDiacritics(t).toLowerCase();
     return /^v\/v\b/.test(s) || /^ve viec\b/.test(s);
   });
-  const noiNhanBlockIndexes = new Set<number>();
-  if (noiNhanIdx >= 0) {
-    noiNhanBlockIndexes.add(noiNhanIdx);
-    for (let i = noiNhanIdx + 1; i < paragraphs.length; i++) {
-      const t = normalize(paragraphs[i].text);
-      if (t.length === 0) continue;
-      if (t.startsWith("-")) {
-        noiNhanBlockIndexes.add(i);
-        continue;
-      }
-      break;
-    }
-  }
   const excludedFromBodyFontCheck = new Set<number>(
     [trichYeuIdx, ...noiNhanBlockIndexes].filter((i) => i >= 0)
   );
@@ -294,6 +295,30 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
         ? "Đạt: có mục Nơi nhận."
         : 'Không đạt: không tìm thấy mục "Nơi nhận:" ở cuối văn bản.',
     reference: REF_PHU_LUC_I,
+  });
+
+  // 10. Dòng "Lưu: VT" trong Nơi nhận - bản gốc phải được lưu tại văn thư để nộp vào lưu trữ
+  // hiện hành theo đúng thời hạn, thủ tục (Luật Lưu trữ 2024, Điều 17), không chỉ đơn thuần
+  // gửi đi các nơi nhận khác.
+  const noiNhanListLines = Array.from(noiNhanBlockIndexes)
+    .filter((i) => i !== noiNhanIdx)
+    .sort((a, b) => a - b)
+    .map((i) => paragraphs[i]);
+  const luuVtLine = noiNhanListLines.find((p) => {
+    const s = stripDiacritics(normalize(p.text)).toLowerCase();
+    return /^-?\s*luu\s*:?\s*vt\b/.test(s);
+  });
+  results.push({
+    id: "noi_nhan_luu_vt",
+    label: '"Nơi nhận" có dòng "Lưu: VT"',
+    status: noiNhanIdx < 0 ? "fail" : luuVtLine ? "pass" : "warning",
+    message:
+      noiNhanIdx < 0
+        ? 'Không đạt: chưa tìm thấy mục "Nơi nhận" nên không kiểm tra được dòng lưu văn thư.'
+        : luuVtLine
+          ? 'Đạt: có dòng "Lưu: VT" - bản gốc được lưu tại văn thư để nộp vào lưu trữ hiện hành đúng quy định.'
+          : 'Cần kiểm tra lại: không thấy dòng "Lưu: VT" trong Nơi nhận - cần giữ bản gốc tại văn thư để nộp lưu theo thời hạn quy định.',
+    reference: REF_LUU_TRU,
   });
 
   const score = Math.round(
