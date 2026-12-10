@@ -1,1 +1,68 @@
 @AGENTS.md
+
+# Dự án: Check Nghị định 30
+
+App Next.js kiểm tra thể thức văn bản hành chính (hiện hỗ trợ **Công văn**)
+theo Nghị định 30/2020/NĐ-CP, Phụ lục I. Người dùng upload file `.docx`, hệ
+thống phân tích font, cỡ chữ, lề trang, quốc hiệu/tiêu ngữ, số ký hiệu, ngày
+tháng, nơi nhận... và trả báo cáo Đạt/Không đạt/Cần kiểm tra cho từng tiêu chí.
+
+## Stack
+- Next.js 16 (App Router) + TypeScript + Tailwind v4
+- Auth + Firestore: Firebase (project `checknd30`) — client SDK ở
+  `src/lib/firebase/client.ts`, admin SDK (server-only) ở
+  `src/lib/firebase/admin.ts`
+- Deploy: Vercel (project `check-nd-30`), tự deploy khi push lên GitHub
+- Toast: `sonner`
+
+## Nhánh git
+`main` và `claude/app-check-nghi-dinh-30-ulpmts` luôn fast-forward giống hệt
+nhau. Sau mỗi commit trên nhánh làm việc: `git checkout main && git merge
+<nhánh làm việc> --ff-only && git push origin main`, rồi quay lại nhánh làm
+việc. Push cả 2 nhánh mỗi lần.
+
+## File chính
+- `src/lib/docx/parseDocx.ts` — parser `.docx` (fast-xml-parser)
+- `src/lib/checkers/congvan.ts` — rule engine kiểm tra Công văn
+- `src/components/UploadChecker.tsx` — UI upload + kết quả + toast
+- `src/components/TopBar.tsx` — thanh bar ngang trên cùng
+- `src/app/api/check/route.ts` — API nhận file, verify Firebase ID token
+
+## Quyết định/bug quan trọng đã sửa — đừng làm lại hoặc sửa ngược
+1. `parseDocx.ts` dùng `preserveOrder: true` để giữ **đúng thứ tự thật**
+   trong tài liệu (bảng xen kẽ đoạn văn — quốc hiệu/tiêu ngữ thường nằm
+   trong bảng 2 cột đầu văn bản). Chỉ 1 danh sách `paragraphs` duy nhất,
+   không tách `allParagraphs` nữa. Có đệ quy vào `w:sdt/w:sdtContent`
+   (content control) để không bỏ sót bảng bị bọc trong đó.
+   `trimValues: false` + `parseTagValue: false` — fast-xml-parser mặc định
+   tự suy luận kiểu dữ liệu (text thuần số như "6" → number) và trim
+   khoảng trắng, làm mất nội dung/dính chữ giữa các run nếu không tắt.
+2. Font: phải resolve **named style** (`w:pStyle`, kể cả kế thừa qua
+   `w:basedOn`); nếu đoạn không khai báo `pStyle` thì fallback về style
+   mặc định (`w:type="paragraph" w:default="1"`) **trước khi** fallback
+   về `docDefaults` — không nhảy thẳng qua docDefaults.
+3. "Trích yếu" (dòng bắt đầu "V/v"/"Về việc") và khối "Nơi nhận" (nhãn +
+   danh sách) có cỡ chữ **nhỏ hơn** nội dung chính theo đúng Phụ lục I
+   (12-13pt và 11pt) — đã loại khỏi check "cỡ chữ nội dung 13-14pt" chung.
+4. "Địa danh, ngày tháng": chỉ thiếu **số ngày** → `warning` (không phải
+   fail) vì nhiều văn bản để trống chờ ký số tự điền ngày. Thiếu
+   tháng/năm vẫn `fail`.
+5. `firebase-admin` phải **pin ở bản 12.7.0** — bản 14.x lỗi
+   `ERR_REQUIRE_ESM` khi deploy serverless trên Vercel.
+6. Next.js 16 đổi `middleware.ts` → `proxy.ts` (xem AGENTS.md). Dự án hiện
+   **không có** file proxy (đã gỡ cùng lúc bỏ Supabase trước đó).
+7. Trước khi test lại bằng `npm run start`, luôn kill sạch tiến trình cũ
+   (`pkill -9 -f "next-server"; pkill -9 -f "next start"`) — tiến trình
+   cũ dễ bị bỏ sót, khiến test chạy nhầm code cũ.
+
+## Việc đang dở / đã đề xuất nhưng CHƯA làm (chờ người dùng xác nhận)
+- Lỗi layout mobile (~390px): card tóm tắt kết quả (điểm số + tên file +
+  badge + nút "Sửa xong, kiểm tra lại") bị bóp vỡ chữ vì chỉ có 1 hàng
+  ngang — cần cho stack dọc (`flex-col`) ở màn hình nhỏ.
+- Card danh sách rule còn hơi "phẳng" — có thể thêm tint nền nhẹ theo màu
+  trạng thái (đỏ/vàng/xanh) để dễ quét mắt hơn.
+
+## Lưu ý bảo mật
+KHÔNG BAO GIỜ ghi API key, service-account private key, token hay email
+người dùng vào file trong repo (kể cả file này). Dùng `.env.local` (đã
+gitignore, xem `.env.local.example`) và Vercel Environment Variables.
