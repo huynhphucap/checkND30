@@ -116,8 +116,17 @@ function numAttrMm(node: any | undefined, attrName: string): number | undefined 
 }
 
 function extractRunText(runNode: any): string {
-  return findChildren(runNode, "w:t")
-    .map((t) => textOf(t))
+  // Không chỉ gom w:t: dòng quốc hiệu/tiêu ngữ, số-ký-hiệu/ngày-tháng thường trình bày 2 cột
+  // bằng w:tab (không phải bảng) - nếu bỏ qua w:tab, chữ cuối cột trái sẽ dính liền chữ đầu
+  // cột phải (VD "...TÂY NINHCỘNG HÒA..."), sai cả nội dung lẫn việc so khớp sau này.
+  return childrenOf(runNode)
+    .map((c: any) => {
+      const tag = tagOf(c);
+      if (tag === "w:t") return textOf(c);
+      if (tag === "w:tab") return "\t";
+      if (tag === "w:br" || tag === "w:cr") return "\n";
+      return "";
+    })
     .join("");
 }
 

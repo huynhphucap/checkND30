@@ -1,4 +1,4 @@
-import type { ParsedDocx, DocxParagraph } from "@/lib/docx/parseDocx";
+import type { ParsedDocx, DocxParagraph, DocxRun } from "@/lib/docx/parseDocx";
 import type { CheckReport, RuleResult, RuleStatus } from "./types";
 
 const REF_PHU_LUC_I = "Nghị định 30/2020/NĐ-CP, Phụ lục I";
@@ -30,16 +30,48 @@ function paragraphFontFamilies(p: DocxParagraph): string[] {
   ) as string[];
 }
 
-function paragraphIsBold(p: DocxParagraph): boolean {
-  const runs = p.runs.filter((r) => normalize(r.text).length > 0);
-  if (runs.length === 0) return false;
-  return runs.every((r) => r.bold);
+function runsAreBold(runs: DocxRun[]): boolean {
+  const nonEmpty = runs.filter((r) => normalize(r.text).length > 0);
+  if (nonEmpty.length === 0) return false;
+  return nonEmpty.every((r) => r.bold);
 }
 
-function paragraphIsItalic(p: DocxParagraph): boolean {
-  const runs = p.runs.filter((r) => normalize(r.text).length > 0);
-  if (runs.length === 0) return false;
-  return runs.every((r) => r.italic);
+function runsAreItalic(runs: DocxRun[]): boolean {
+  const nonEmpty = runs.filter((r) => normalize(r.text).length > 0);
+  if (nonEmpty.length === 0) return false;
+  return nonEmpty.every((r) => r.italic);
+}
+
+// Quốc hiệu/tiêu ngữ và dòng "Số, ký hiệu .../ địa danh, ngày tháng" thường nằm CHUNG 1
+// đoạn văn với trường bên cạnh (2 cột canh bằng w:tab hoặc chỉ bằng khoảng trắng tay, không
+// phải bảng) - VD "UBND TỈNH ABC" và "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM" cùng 1 <w:p>. Nếu
+// áp định dạng (đậm/nghiêng/canh lề) cho TOÀN BỘ đoạn, các run của trường bên cạnh (vốn khác
+// định dạng) sẽ làm sai lệch kết quả. Hàm này tìm cửa sổ run NGẮN NHẤT mà nội dung gộp lại
+// khớp đúng nội dung cần tìm, để chỉ áp định dạng lên đúng các run thuộc về trường đó.
+function findMinimalRunWindow(
+  runs: DocxRun[],
+  matches: (concatText: string) => boolean
+): { runs: DocxRun[]; start: number; end: number } | undefined {
+  let best: { start: number; end: number } | undefined;
+  for (let start = 0; start < runs.length; start++) {
+    let concat = "";
+    for (let end = start; end < runs.length; end++) {
+      concat += runs[end].text;
+      if (matches(normalize(concat))) {
+        if (!best || end - start < best.end - best.start) best = { start, end };
+        break;
+      }
+    }
+  }
+  return best ? { runs: runs.slice(best.start, best.end + 1), start: best.start, end: best.end } : undefined;
+}
+
+// Đoạn văn chỉ chứa đúng 1 trường (không ghép chung với trường khác) khi mọi run nằm NGOÀI
+// cửa sổ đều rỗng - lúc đó mới có thể tin cậy canh lề của CẢ đoạn văn (w:jc) là canh lề của
+// trường cần kiểm tra; nếu không, canh lề cột được dàn bằng tab/khoảng trắng tay, không thể
+// suy ra từ w:jc của đoạn.
+function isWindowStandalone(allRuns: DocxRun[], window: { start: number; end: number }): boolean {
+  return allRuns.every((r, i) => (i >= window.start && i <= window.end) || normalize(r.text).length === 0);
 }
 
 function findParagraphIndex(
@@ -139,9 +171,21 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
     const s = stripDiacritics(t).toLowerCase();
     return /^v\/v\b/.test(s) || /^ve viec\b/.test(s);
   });
-  const excludedFromBodyFontCheck = new Set<number>(
-    [trichYeuIdx, ...noiNhanBlockIndexes].filter((i) => i >= 0)
-  );
+  // Trích yếu dài thường xuống dòng thành nhiều đoạn (VD "V/v ..." / "... có giá trị" / "...
+  // tại Sở ABC") - chỉ loại đúng 1 đoạn đầu khỏi check cỡ chữ sẽ khiến các đoạn trích yếu còn
+  // lại bị tính nhầm là "nội dung chính" và báo sai cỡ chữ (12pt trích yếu < 13pt yêu cầu).
+  // Gom tiếp các đoạn liền sau cho đến khi gặp đoạn trống hoặc dòng "Kính gửi".
+  const trichYeuBlockIndexes = new Set<number>();
+  if (trichYeuIdx >= 0) {
+    trichYeuBlockIndexes.add(trichYeuIdx);
+    for (let i = trichYeuIdx + 1; i < paragraphs.length; i++) {
+      const t = normalize(paragraphs[i].text);
+      if (t.length === 0) break;
+      if (stripDiacritics(t).toLowerCase().startsWith("kinh gui")) break;
+      trichYeuBlockIndexes.add(i);
+    }
+  }
+  const excludedFromBodyFontCheck = new Set<number>([...trichYeuBlockIndexes, ...noiNhanBlockIndexes]);
   const bodyParagraphs = paragraphs.filter(
     (p, i) => normalize(p.text).length > 15 && !excludedFromBodyFontCheck.has(i)
   );
@@ -172,15 +216,19 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
   // hành), đôi khi bảng đó còn bọc trong content control (Quick Parts). paragraphs đã giữ
   // đúng thứ tự thật và duyệt cả 2 trường hợp trên, nên tìm trên toàn bộ danh sách thay vì
   // giới hạn 10 đoạn đầu - tránh bỏ sót khi bảng letterhead có nhiều dòng/ô hơn dự kiến.
-  const quocHieuIdx = findParagraphIndex(paragraphs, (t) =>
-    stripDiacritics(t).toUpperCase().includes("CONG HOA XA HOI CHU NGHIA VIET NAM")
-  );
+  const quocHieuMatch = (t: string) => stripDiacritics(t).toUpperCase().includes("CONG HOA XA HOI CHU NGHIA VIET NAM");
+  const quocHieuIdx = findParagraphIndex(paragraphs, quocHieuMatch);
   const quocHieu = quocHieuIdx >= 0 ? paragraphs[quocHieuIdx] : undefined;
+  const quocHieuWindow = quocHieu
+    ? (findMinimalRunWindow(quocHieu.runs, quocHieuMatch) ?? { runs: quocHieu.runs, start: 0, end: quocHieu.runs.length - 1 })
+    : undefined;
   const quocHieuIssues: string[] = [];
-  if (quocHieu) {
-    if (quocHieu.alignment !== "center") quocHieuIssues.push("chưa canh giữa");
-    if (!paragraphIsBold(quocHieu)) quocHieuIssues.push("chưa in đậm");
-    if (normalize(quocHieu.text) !== normalize(quocHieu.text).toUpperCase()) quocHieuIssues.push("chưa in hoa toàn bộ");
+  if (quocHieu && quocHieuWindow) {
+    const windowText = quocHieuWindow.runs.map((r) => r.text).join("");
+    const standalone = isWindowStandalone(quocHieu.runs, quocHieuWindow);
+    if (standalone && quocHieu.alignment !== "center") quocHieuIssues.push("chưa canh giữa");
+    if (!runsAreBold(quocHieuWindow.runs)) quocHieuIssues.push("chưa in đậm");
+    if (normalize(windowText) !== normalize(windowText).toUpperCase()) quocHieuIssues.push("chưa in hoa toàn bộ");
   }
   const quocHieuOk = !!quocHieu && quocHieuIssues.length === 0;
   results.push({
@@ -196,15 +244,20 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
   });
 
   // 6. Tiêu ngữ
-  const tieuNguIdx = findParagraphIndex(paragraphs, (t) => {
+  const tieuNguMatch = (t: string) => {
     const s = stripDiacritics(t).toLowerCase();
     return s.includes("doc lap") && s.includes("tu do") && s.includes("hanh phuc");
-  });
+  };
+  const tieuNguIdx = findParagraphIndex(paragraphs, tieuNguMatch);
   const tieuNgu = tieuNguIdx >= 0 ? paragraphs[tieuNguIdx] : undefined;
+  const tieuNguWindow = tieuNgu
+    ? (findMinimalRunWindow(tieuNgu.runs, tieuNguMatch) ?? { runs: tieuNgu.runs, start: 0, end: tieuNgu.runs.length - 1 })
+    : undefined;
   const tieuNguIssues: string[] = [];
-  if (tieuNgu) {
-    if (tieuNgu.alignment !== "center") tieuNguIssues.push("chưa canh giữa");
-    if (!paragraphIsBold(tieuNgu)) tieuNguIssues.push("chưa in đậm");
+  if (tieuNgu && tieuNguWindow) {
+    const standalone = isWindowStandalone(tieuNgu.runs, tieuNguWindow);
+    if (standalone && tieuNgu.alignment !== "center") tieuNguIssues.push("chưa canh giữa");
+    if (!runsAreBold(tieuNguWindow.runs)) tieuNguIssues.push("chưa in đậm");
   }
   const tieuNguOk = !!tieuNgu && tieuNguIssues.length === 0;
   results.push({
@@ -241,6 +294,13 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
   const diaDanhIdx = findParagraphIndex(paragraphs, (t) => diaDanhLooseRegex.test(t));
   const diaDanhParagraph = diaDanhIdx >= 0 ? paragraphs[diaDanhIdx] : undefined;
   const diaDanhMatch = diaDanhParagraph ? normalize(diaDanhParagraph.text).match(diaDanhLooseRegex) : null;
+  const diaDanhWindow = diaDanhParagraph
+    ? (findMinimalRunWindow(diaDanhParagraph.runs, (t) => diaDanhLooseRegex.test(t)) ?? {
+        runs: diaDanhParagraph.runs,
+        start: 0,
+        end: diaDanhParagraph.runs.length - 1,
+      })
+    : undefined;
 
   const dayMissing = !!diaDanhMatch && !diaDanhMatch[1];
   const missingRequiredParts: string[] = [];
@@ -251,10 +311,20 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
   const diaDanhComplete = !!diaDanhParagraph && missingRequiredParts.length === 0;
 
   const diaDanhFormatIssues: string[] = [];
-  if (diaDanhComplete && diaDanhParagraph) {
-    if (diaDanhParagraph.alignment !== "right") diaDanhFormatIssues.push("chưa canh phải");
-    if (!paragraphIsItalic(diaDanhParagraph)) diaDanhFormatIssues.push("chưa in nghiêng");
+  if (diaDanhComplete && diaDanhParagraph && diaDanhWindow) {
+    const standalone = isWindowStandalone(diaDanhParagraph.runs, diaDanhWindow);
+    if (standalone && diaDanhParagraph.alignment !== "right") diaDanhFormatIssues.push("chưa canh phải");
+    if (!runsAreItalic(diaDanhWindow.runs)) diaDanhFormatIssues.push("chưa in nghiêng");
   }
+
+  // Đoạn chứa địa danh/ngày tháng thường ghép chung với "Số, ký hiệu" trên cùng 1 dòng (2 cột
+  // canh bằng tab/khoảng trắng tay) - hiển thị đúng phần cửa sổ run khớp regex (diaDanhWindow)
+  // thay vì cả đoạn, để không lẫn nội dung "Số: ..." không liên quan vào thông báo.
+  const diaDanhDisplayText = diaDanhWindow
+    ? normalize(diaDanhWindow.runs.map((r) => r.text).join(""))
+    : diaDanhParagraph
+      ? normalize(diaDanhParagraph.text)
+      : "";
 
   let diaDanhStatus: RuleStatus;
   let diaDanhMessage: string;
@@ -263,11 +333,11 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
     diaDanhMessage = 'Không đạt: không tìm thấy dòng địa danh, ngày tháng ở đầu văn bản (dạng "..., ngày ... tháng ... năm ...").';
   } else if (!diaDanhComplete) {
     diaDanhStatus = "fail";
-    diaDanhMessage = `Không đạt: dòng "${normalize(diaDanhParagraph.text).slice(0, 60)}" đang thiếu ${missingRequiredParts.join(", ")} - cần điền đầy đủ.`;
+    diaDanhMessage = `Không đạt: dòng "${diaDanhDisplayText.slice(0, 60)}" đang thiếu ${missingRequiredParts.join(", ")} - cần điền đầy đủ.`;
   } else if (dayMissing) {
     diaDanhStatus = "warning";
     diaDanhMessage =
-      `Dòng "${normalize(diaDanhParagraph.text).slice(0, 60)}" đang để trống số ngày - hợp lý nếu văn bản chưa ký số (ngày ban hành sẽ được phần mềm ký số tự động điền). Cần kiểm tra lại sau khi ký số.` +
+      `Dòng "${diaDanhDisplayText.slice(0, 60)}" đang để trống số ngày - hợp lý nếu văn bản chưa ký số (ngày ban hành sẽ được phần mềm ký số tự động điền). Cần kiểm tra lại sau khi ký số.` +
       (diaDanhFormatIssues.length > 0 ? ` Ngoài ra dòng này ${diaDanhFormatIssues.join(", ")}.` : "");
   } else if (diaDanhFormatIssues.length > 0) {
     diaDanhStatus = "warning";
