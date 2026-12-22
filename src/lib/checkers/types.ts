@@ -5,6 +5,8 @@ export interface RuleResult {
   label: string;
   status: RuleStatus;
   message: string;
+  /** Hướng dẫn cách sửa cụ thể, chỉ có khi status là "fail" hoặc "warning". */
+  suggestion?: string;
   reference: string;
 }
 

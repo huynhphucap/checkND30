@@ -111,6 +111,12 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
           ? `Đạt: khổ giấy ${pageWidthMm.toFixed(0)}mm x ${pageHeightMm.toFixed(0)}mm.`
           : `Không đạt: khổ giấy hiện tại ${pageWidthMm.toFixed(0)}mm x ${pageHeightMm.toFixed(0)}mm, yêu cầu A4 (210mm x 297mm).`
         : "Không xác định được khổ giấy trong file.",
+    suggestion:
+      pageWidthMm && pageHeightMm
+        ? isA4
+          ? undefined
+          : 'Vào Layout → Size → chọn "A4", hoặc bấm "More Paper Sizes..." và đặt đúng 210mm x 297mm.'
+        : "Mở file bằng Word, vào Layout → Size để kiểm tra lại thủ công.",
     reference: REF_PHU_LUC_I,
   });
 
@@ -137,6 +143,12 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
               return `${m.label} = ${val !== undefined ? val.toFixed(1) + "mm" : "không xác định"} (yêu cầu ${m.min}-${m.max}mm)`;
             })
             .join("; ")}.`,
+    suggestion:
+      marginProblems.length === 0
+        ? undefined
+        : `Vào Layout → Margins → Custom Margins, chỉnh lại: ${marginProblems
+            .map((m) => `${m.label} = ${m.min}-${m.max}mm`)
+            .join(", ")}.`,
     reference: REF_PHU_LUC_I,
   });
 
@@ -159,6 +171,10 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
         : `Không đạt: có ${nonTimesParagraphs.length} đoạn đang dùng phông "${fontExampleWrongFont ?? "khác"}" thay vì Times New Roman - VD đoạn "${normalize(
             fontExample.text
           ).slice(0, 50)}".`,
+    suggestion:
+      nonTimesParagraphs.length === 0
+        ? undefined
+        : 'Bôi đen toàn bộ văn bản (Ctrl+A), vào ô Font trên thanh công cụ và đổi thành "Times New Roman".',
     reference: REF_PHU_LUC_I,
   });
 
@@ -193,6 +209,16 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
     const sizes = p.runs.filter((r) => normalize(r.text).length > 0).map((r) => r.fontSizePt);
     return sizes.length > 0 && sizes.some((s) => s !== undefined && !inRange(s, 13, 14, 0.5));
   });
+  const fontSizeExample = wrongSizeParagraphs[0];
+  const fontSizeExampleSizes = fontSizeExample
+    ? Array.from(
+        new Set(
+          fontSizeExample.runs
+            .filter((r) => normalize(r.text).length > 0 && r.fontSizePt !== undefined)
+            .map((r) => `${r.fontSizePt}pt`)
+        )
+      ).join(", ")
+    : "";
   results.push({
     id: "font_size",
     label: "Cỡ chữ nội dung 13-14pt",
@@ -207,7 +233,11 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
         ? "Không xác định được đoạn nội dung để kiểm tra cỡ chữ."
         : wrongSizeParagraphs.length === 0
           ? "Đạt: cỡ chữ nội dung trong khoảng 13-14pt."
-          : `Cần kiểm tra lại: có ${wrongSizeParagraphs.length} đoạn cỡ chữ ngoài khoảng 13-14pt.`,
+          : `Cần kiểm tra lại: có ${wrongSizeParagraphs.length} đoạn cỡ chữ ${fontSizeExampleSizes} (ngoài khoảng 13-14pt) - VD đoạn "${normalize(fontSizeExample.text).slice(0, 50)}".`,
+    suggestion:
+      bodyParagraphs.length === 0 || wrongSizeParagraphs.length === 0
+        ? undefined
+        : "Bôi đen các đoạn nội dung chính (không gồm trích yếu, Nơi nhận - vốn quy định cỡ chữ nhỏ hơn), đặt lại cỡ chữ 13-14pt.",
     reference: REF_PHU_LUC_I,
   });
 
@@ -231,6 +261,7 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
     if (normalize(windowText) !== normalize(windowText).toUpperCase()) quocHieuIssues.push("chưa in hoa toàn bộ");
   }
   const quocHieuOk = !!quocHieu && quocHieuIssues.length === 0;
+  const quocHieuText = quocHieuWindow ? normalize(quocHieuWindow.runs.map((r) => r.text).join("")) : "";
   results.push({
     id: "quoc_hieu",
     label: 'Quốc hiệu "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM"',
@@ -238,8 +269,19 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
     message: !quocHieu
       ? "Không tìm thấy dòng Quốc hiệu trong phần đầu văn bản."
       : quocHieuOk
-        ? "Đạt: Quốc hiệu in hoa, đậm, căn giữa."
-        : `Tìm thấy dòng Quốc hiệu nhưng ${quocHieuIssues.join(", ")}.`,
+        ? `Đạt: Quốc hiệu in hoa, đậm, căn giữa ("${quocHieuText.slice(0, 60)}").`
+        : `Tìm thấy dòng Quốc hiệu ("${quocHieuText.slice(0, 60)}") nhưng ${quocHieuIssues.join(", ")}.`,
+    suggestion: !quocHieu
+      ? 'Thêm dòng "CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM" ở đầu văn bản (bên phải/trên khối tên cơ quan), in hoa, đậm, canh giữa.'
+      : quocHieuOk
+        ? undefined
+        : `Bôi đen đúng dòng Quốc hiệu rồi: ${[
+            quocHieuIssues.includes("chưa canh giữa") && "canh giữa (Ctrl+E)",
+            quocHieuIssues.includes("chưa in đậm") && "bật in đậm (Ctrl+B)",
+            quocHieuIssues.includes("chưa in hoa toàn bộ") && "gõ lại toàn bộ chữ hoa",
+          ]
+            .filter(Boolean)
+            .join(", ")}.`,
     reference: REF_PHU_LUC_I,
   });
 
@@ -260,6 +302,7 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
     if (!runsAreBold(tieuNguWindow.runs)) tieuNguIssues.push("chưa in đậm");
   }
   const tieuNguOk = !!tieuNgu && tieuNguIssues.length === 0;
+  const tieuNguText = tieuNguWindow ? normalize(tieuNguWindow.runs.map((r) => r.text).join("")) : "";
   results.push({
     id: "tieu_ngu",
     label: 'Tiêu ngữ "Độc lập - Tự do - Hạnh phúc"',
@@ -267,8 +310,18 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
     message: !tieuNgu
       ? "Không tìm thấy dòng Tiêu ngữ ngay dưới Quốc hiệu."
       : tieuNguOk
-        ? "Đạt: Tiêu ngữ đậm, căn giữa, có gạch nối giữa các cụm từ."
-        : `Tìm thấy Tiêu ngữ nhưng ${tieuNguIssues.join(", ")}.`,
+        ? `Đạt: Tiêu ngữ đậm, căn giữa, có gạch nối giữa các cụm từ ("${tieuNguText.slice(0, 60)}").`
+        : `Tìm thấy Tiêu ngữ ("${tieuNguText.slice(0, 60)}") nhưng ${tieuNguIssues.join(", ")}.`,
+    suggestion: !tieuNgu
+      ? 'Thêm dòng "Độc lập - Tự do - Hạnh phúc" ngay dưới dòng Quốc hiệu, in đậm, canh giữa, có gạch nối "-" giữa 3 cụm từ.'
+      : tieuNguOk
+        ? undefined
+        : `Bôi đen đúng dòng Tiêu ngữ rồi: ${[
+            tieuNguIssues.includes("chưa canh giữa") && "canh giữa (Ctrl+E)",
+            tieuNguIssues.includes("chưa in đậm") && "bật in đậm (Ctrl+B)",
+          ]
+            .filter(Boolean)
+            .join(", ")}.`,
     reference: REF_PHU_LUC_I,
   });
 
@@ -282,6 +335,10 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
       soKyHieuIdx >= 0
         ? `Đạt: tìm thấy dòng số ký hiệu ("${normalize(paragraphs[soKyHieuIdx].text).slice(0, 60)}").`
         : 'Không đạt: không tìm thấy dòng "Số: .../..." trong văn bản.',
+    suggestion:
+      soKyHieuIdx >= 0
+        ? undefined
+        : 'Thêm dòng "Số: .../[chữ viết tắt tên loại văn bản-tên cơ quan ban hành]" (VD "Số: 123/BC-ABC") ngay dưới khối tên cơ quan.',
     reference: REF_PHU_LUC_I,
   });
 
@@ -326,25 +383,42 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
       ? normalize(diaDanhParagraph.text)
       : "";
 
+  function formatIssuesSuggestion(issues: string[]): string {
+    return `Bôi đen dòng địa danh, ngày tháng rồi: ${[
+      issues.includes("chưa canh phải") && "canh phải (Ctrl+R)",
+      issues.includes("chưa in nghiêng") && "bật in nghiêng (Ctrl+I)",
+    ]
+      .filter(Boolean)
+      .join(", ")}.`;
+  }
+
   let diaDanhStatus: RuleStatus;
   let diaDanhMessage: string;
+  let diaDanhSuggestion: string | undefined;
   if (!diaDanhParagraph) {
     diaDanhStatus = "fail";
     diaDanhMessage = 'Không đạt: không tìm thấy dòng địa danh, ngày tháng ở đầu văn bản (dạng "..., ngày ... tháng ... năm ...").';
+    diaDanhSuggestion = 'Thêm dòng "[Địa danh], ngày ... tháng ... năm ..." dưới dòng Số, ký hiệu, canh phải, in nghiêng.';
   } else if (!diaDanhComplete) {
     diaDanhStatus = "fail";
     diaDanhMessage = `Không đạt: dòng "${diaDanhDisplayText.slice(0, 60)}" đang thiếu ${missingRequiredParts.join(", ")} - cần điền đầy đủ.`;
+    diaDanhSuggestion = `Điền đầy đủ ${missingRequiredParts.join(", ")} vào đúng dòng này (giữ nguyên canh phải, in nghiêng).`;
   } else if (dayMissing) {
     diaDanhStatus = "warning";
     diaDanhMessage =
       `Dòng "${diaDanhDisplayText.slice(0, 60)}" đang để trống số ngày - hợp lý nếu văn bản chưa ký số (ngày ban hành sẽ được phần mềm ký số tự động điền). Cần kiểm tra lại sau khi ký số.` +
       (diaDanhFormatIssues.length > 0 ? ` Ngoài ra dòng này ${diaDanhFormatIssues.join(", ")}.` : "");
+    diaDanhSuggestion =
+      diaDanhFormatIssues.length > 0
+        ? formatIssuesSuggestion(diaDanhFormatIssues)
+        : "Không cần sửa nếu văn bản sẽ ký số (ngày sẽ tự điền); nếu phát hành thủ công, điền số ngày vào chỗ trống.";
   } else if (diaDanhFormatIssues.length > 0) {
     diaDanhStatus = "warning";
-    diaDanhMessage = `Đã điền đủ ngày tháng năm nhưng dòng này ${diaDanhFormatIssues.join(", ")}.`;
+    diaDanhMessage = `Đã điền đủ ngày tháng năm ("${diaDanhDisplayText.slice(0, 60)}") nhưng dòng này ${diaDanhFormatIssues.join(", ")}.`;
+    diaDanhSuggestion = formatIssuesSuggestion(diaDanhFormatIssues);
   } else {
     diaDanhStatus = "pass";
-    diaDanhMessage = "Đạt: dòng địa danh, ngày tháng đầy đủ, nghiêng, canh phải.";
+    diaDanhMessage = `Đạt: dòng địa danh, ngày tháng đầy đủ, nghiêng, canh phải ("${diaDanhDisplayText.slice(0, 60)}").`;
   }
 
   results.push({
@@ -352,28 +426,38 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
     label: "Địa danh, ngày tháng năm ban hành",
     status: diaDanhStatus,
     message: diaDanhMessage,
+    suggestion: diaDanhSuggestion,
     reference: REF_PHU_LUC_I,
   });
 
   // 9. Nơi nhận (thường nằm trong bảng 2 cột cùng khối chữ ký)
+  const noiNhanListLines = Array.from(noiNhanBlockIndexes)
+    .filter((i) => i !== noiNhanIdx)
+    .sort((a, b) => a - b)
+    .map((i) => paragraphs[i]);
+  const noiNhanListPreview = noiNhanListLines
+    .map((p) => normalize(p.text))
+    .filter((t) => t.length > 0)
+    .slice(0, 3)
+    .join(" ");
   results.push({
     id: "noi_nhan",
     label: '"Nơi nhận" cuối văn bản',
     status: noiNhanIdx >= 0 ? "pass" : "fail",
     message:
       noiNhanIdx >= 0
-        ? "Đạt: có mục Nơi nhận."
+        ? `Đạt: có mục Nơi nhận${noiNhanListPreview ? ` (${noiNhanListPreview}${noiNhanListLines.length > 3 ? "..." : ""})` : ""}.`
         : 'Không đạt: không tìm thấy mục "Nơi nhận:" ở cuối văn bản.',
+    suggestion:
+      noiNhanIdx >= 0
+        ? undefined
+        : 'Thêm mục "Nơi nhận:" ở cuối văn bản (dưới chữ ký), liệt kê các nơi nhận bằng gạch đầu dòng "-".',
     reference: REF_PHU_LUC_I,
   });
 
   // 10. Dòng "Lưu: VT" trong Nơi nhận - bản gốc phải được lưu tại văn thư để nộp vào lưu trữ
   // hiện hành theo đúng thời hạn, thủ tục (Luật Lưu trữ 2024, Điều 17), không chỉ đơn thuần
   // gửi đi các nơi nhận khác.
-  const noiNhanListLines = Array.from(noiNhanBlockIndexes)
-    .filter((i) => i !== noiNhanIdx)
-    .sort((a, b) => a - b)
-    .map((i) => paragraphs[i]);
   const luuVtLine = noiNhanListLines.find((p) => {
     const s = stripDiacritics(normalize(p.text)).toLowerCase();
     return /^-?\s*luu\s*:?\s*vt\b/.test(s);
@@ -386,8 +470,14 @@ export function checkCongVan(doc: ParsedDocx): CheckReport {
       noiNhanIdx < 0
         ? 'Không đạt: chưa tìm thấy mục "Nơi nhận" nên không kiểm tra được dòng lưu văn thư.'
         : luuVtLine
-          ? 'Đạt: có dòng "Lưu: VT" - bản gốc được lưu tại văn thư để nộp vào lưu trữ hiện hành đúng quy định.'
+          ? `Đạt: có dòng "Lưu: VT" ("${normalize(luuVtLine.text).slice(0, 60)}") - bản gốc được lưu tại văn thư để nộp vào lưu trữ hiện hành đúng quy định.`
           : 'Cần kiểm tra lại: không thấy dòng "Lưu: VT" trong Nơi nhận - cần giữ bản gốc tại văn thư để nộp lưu theo thời hạn quy định.',
+    suggestion:
+      noiNhanIdx < 0
+        ? 'Thêm mục "Nơi nhận:" trước (xem tiêu chí phía trên), sau đó bổ sung dòng "Lưu: VT".'
+        : luuVtLine
+          ? undefined
+          : 'Thêm dòng "- Lưu: VT, [đơn vị/người soạn thảo]." vào cuối danh sách Nơi nhận.',
     reference: REF_LUU_TRU,
   });
 

@@ -328,6 +328,12 @@ export default function UploadChecker() {
                       </span>
                     </div>
                     <p className="text-sm text-black/70 dark:text-white/70 pl-6">{r.message}</p>
+                    {r.suggestion && (
+                      <p className="text-sm text-black/80 dark:text-white/80 pl-6 flex gap-1.5">
+                        <span className="shrink-0 font-semibold text-[var(--accent)]">Giải pháp:</span>
+                        <span>{r.suggestion}</span>
+                      </p>
+                    )}
                     <p className="text-xs text-black/35 dark:text-white/35 pl-6">{r.reference}</p>
                   </li>
                 );
