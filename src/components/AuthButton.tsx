@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
-import { LogIn, LogOut } from "lucide-react";
+import Link from "next/link";
+import { History, LogIn, LogOut } from "lucide-react";
 import { getFirebaseAuth, googleProvider } from "@/lib/firebase/client";
 
 export default function AuthButton() {
@@ -53,7 +54,16 @@ export default function AuthButton() {
   }
 
   return (
-    <div className="flex items-center gap-3 rounded-full bg-[var(--card)] border border-[var(--border)] pl-1.5 pr-1.5 py-1.5 shadow-sm">
+    <div className="flex items-center gap-2">
+      <Link
+        href="/history"
+        title="Lịch sử kiểm tra"
+        className="inline-flex items-center gap-1.5 text-sm font-medium rounded-full bg-[var(--card)] border border-[var(--border)] px-3 py-1.5 shadow-sm hover:shadow-md hover:border-[var(--accent)]/40 transition-all"
+      >
+        <History className="w-4 h-4 text-[var(--accent)]" strokeWidth={2} />
+        <span className="hidden sm:inline">Lịch sử</span>
+      </Link>
+      <div className="flex items-center gap-3 rounded-full bg-[var(--card)] border border-[var(--border)] pl-1.5 pr-1.5 py-1.5 shadow-sm">
       {user.photoURL ? (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={user.photoURL} alt="" className="w-6 h-6 rounded-full" referrerPolicy="no-referrer" />
@@ -73,6 +83,7 @@ export default function AuthButton() {
       >
         <LogOut className="w-4 h-4 text-black/50 dark:text-white/50" strokeWidth={2} />
       </button>
+      </div>
     </div>
   );
 }

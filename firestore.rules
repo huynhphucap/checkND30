@@ -7,5 +7,12 @@ service cloud.firestore {
       // Chỉ ghi qua server (firebase-admin, bỏ qua rules này); client không được ghi trực tiếp.
       allow write: if false;
     }
+
+    match /shared_reports/{shareId} {
+      // Link chia sẻ cố ý công khai, ai có link cũng xem được, không cần đăng nhập.
+      allow read: if true;
+      // Chỉ ghi qua server (firebase-admin, bỏ qua rules này) sau khi verify đăng nhập ở API.
+      allow write: if false;
+    }
   }
 }

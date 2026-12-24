@@ -65,3 +65,25 @@ body {
 .animate-gradient-x {
   animation: gradient-x 6s linear infinite;
 }
+
+/* In báo cáo (nút "Tải PDF"): chỉ hiện đúng 1 khối được đánh dấu .print-only-this, ẩn
+   toàn bộ phần còn lại của trang (thanh bar, nút bấm, các báo cáo khác nếu có nhiều). */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-only-this,
+  .print-only-this * {
+    visibility: visible;
+  }
+  .print-only-this {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    background: #ffffff;
+    color: #0f172a;
+  }
+  body {
+    background: #ffffff;
+  }
+}

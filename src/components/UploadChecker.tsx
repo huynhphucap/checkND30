@@ -1,62 +1,21 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  FileText,
-  Loader2,
-  RefreshCw,
-  UploadCloud,
-  XCircle,
-} from "lucide-react";
-import type { CheckReport, RuleStatus } from "@/lib/checkers/types";
+import { ChevronDown, FileText, Loader2, UploadCloud } from "lucide-react";
+import type { CheckReport, DocType, RuleResult } from "@/lib/checkers/types";
+import { DOC_TYPE_LABELS, DOC_TYPE_OPTIONS } from "@/lib/checkers/docTypeLabels";
 import { getFirebaseAuth } from "@/lib/firebase/client";
+import ReportCard from "@/components/ReportCard";
+import ShareButton from "@/components/ShareButton";
+import DocumentPreview from "@/components/DocumentPreview";
 
 const CHECK_TOAST_ID = "docx-check";
-
-const STATUS_META: Record<
-  RuleStatus,
-  { label: string; badgeClass: string; borderClass: string; icon: typeof CheckCircle2; iconClass: string }
-> = {
-  pass: {
-    label: "Đạt",
-    badgeClass: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 ring-1 ring-emerald-500/20",
-    borderClass: "border-l-emerald-500/60",
-    icon: CheckCircle2,
-    iconClass: "text-emerald-500",
-  },
-  fail: {
-    label: "Không đạt",
-    badgeClass: "bg-red-500/10 text-red-600 dark:text-red-400 ring-1 ring-red-500/20",
-    borderClass: "border-l-red-500/60",
-    icon: XCircle,
-    iconClass: "text-red-500",
-  },
-  warning: {
-    label: "Cần kiểm tra",
-    badgeClass: "bg-amber-500/10 text-amber-600 dark:text-amber-400 ring-1 ring-amber-500/20",
-    borderClass: "border-l-amber-500/60",
-    icon: AlertTriangle,
-    iconClass: "text-amber-500",
-  },
-};
-
-// Thứ tự ưu tiên hiển thị: lỗi nặng trước, để không phải cuộn nhiều mới thấy vấn đề.
-const STATUS_ORDER: RuleStatus[] = ["fail", "warning", "pass"];
-
-type FilterValue = "all" | RuleStatus;
 
 interface CheckResponse {
   fileName: string;
   report: CheckReport;
-}
-
-function scoreRingColor(score: number) {
-  if (score >= 80) return "#10b981";
-  if (score >= 50) return "#f59e0b";
-  return "#ef4444";
+  paragraphs?: string[];
 }
 
 export default function UploadChecker() {
@@ -64,7 +23,9 @@ export default function UploadChecker() {
   const [loading, setLoading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [result, setResult] = useState<CheckResponse | null>(null);
-  const [filter, setFilter] = useState<FilterValue>("all");
+  const [docType, setDocType] = useState<DocType>("cong_van");
+  const [focusedRule, setFocusedRule] = useState<RuleResult | null>(null);
+  const [showPreview, setShowPreview] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   async function handleFile(file: File) {
@@ -77,13 +38,15 @@ export default function UploadChecker() {
 
     setLoading(true);
     setResult(null);
-    setFilter("all");
+    setFocusedRule(null);
+    setShowPreview(false);
     setFileName(file.name);
     toast.loading("Đang phân tích thể thức văn bản...", { id: CHECK_TOAST_ID });
 
     try {
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("docType", docType);
 
       const currentUser = getFirebaseAuth().currentUser;
       const idToken = currentUser ? await currentUser.getIdToken() : null;
@@ -133,30 +96,27 @@ export default function UploadChecker() {
     if (file) void handleFile(file);
   }
 
-  const results = useMemo(() => result?.report.results ?? [], [result]);
-  const total = results.length;
-  const counts = useMemo(() => {
-    const c: Record<RuleStatus, number> = { pass: 0, fail: 0, warning: 0 };
-    for (const r of results) c[r.status]++;
-    return c;
-  }, [results]);
-  const passCount = counts.pass;
-
-  const sortedResults = useMemo(
-    () => [...results].sort((a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status)),
-    [results]
-  );
-  const visibleResults = filter === "all" ? sortedResults : sortedResults.filter((r) => r.status === filter);
-
-  const filterOptions: Array<{ value: FilterValue; label: string; count: number }> = [
-    { value: "all", label: "Tất cả", count: total },
-    { value: "fail", label: STATUS_META.fail.label, count: counts.fail },
-    { value: "warning", label: STATUS_META.warning.label, count: counts.warning },
-    { value: "pass", label: STATUS_META.pass.label, count: counts.pass },
-  ];
-
   return (
     <div className="w-full max-w-2xl mx-auto flex flex-col gap-6">
+      <div className="flex items-center justify-center gap-2">
+        <label htmlFor="doc-type-select" className="text-sm text-black/50 dark:text-white/50">
+          Loại văn bản:
+        </label>
+        <select
+          id="doc-type-select"
+          value={docType}
+          onChange={(e) => setDocType(e.target.value as DocType)}
+          disabled={loading}
+          className="text-sm font-medium rounded-full bg-[var(--card)] border border-[var(--border)] px-3 py-1.5 shadow-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/40"
+        >
+          {DOC_TYPE_OPTIONS.map((opt) => (
+            <option key={opt.value} value={opt.value}>
+              {opt.label}
+            </option>
+          ))}
+        </select>
+      </div>
+
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -203,7 +163,7 @@ export default function UploadChecker() {
           {loading ? "Đang phân tích thể thức văn bản..." : "Kéo thả file .docx vào đây"}
         </p>
         <p className="text-sm text-black/50 dark:text-white/50 mt-1 mb-5">
-          {loading ? "Vui lòng chờ trong giây lát" : "Chỉ hỗ trợ Công văn (.docx), tối đa 10MB"}
+          {loading ? "Vui lòng chờ trong giây lát" : "Chỉ hỗ trợ file .docx, tối đa 10MB"}
         </p>
         <button
           type="button"
@@ -226,121 +186,44 @@ export default function UploadChecker() {
       </div>
 
       {result && (
-        <div className="flex flex-col gap-4 animate-fade-in-up">
-          <div className="flex items-center gap-5 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
-            <div className="relative w-16 h-16 shrink-0">
-              <svg viewBox="0 0 36 36" className="w-16 h-16 -rotate-90">
-                <circle cx="18" cy="18" r="16" fill="none" stroke="currentColor" strokeWidth="3" className="text-black/8 dark:text-white/10" />
-                <circle
-                  cx="18"
-                  cy="18"
-                  r="16"
-                  fill="none"
-                  stroke={scoreRingColor(result.report.score)}
-                  strokeWidth="3"
-                  strokeLinecap="round"
-                  strokeDasharray={`${(result.report.score / 100) * 100.5} 200`}
-                />
-              </svg>
-              <div className="absolute inset-0 flex items-center justify-center text-sm font-bold">
-                {result.report.score}
-              </div>
-            </div>
-            <div className="flex-1 min-w-0">
-              <p className="font-semibold truncate">{result.fileName}</p>
-              <p className="text-sm text-black/50 dark:text-white/50">
-                Loại văn bản: Công văn · {passCount}/{total} tiêu chí đạt
-              </p>
-            </div>
-            <div className="flex flex-col items-end gap-2 shrink-0">
-              <span
-                className={`text-sm font-semibold px-3 py-1.5 rounded-full ${
-                  result.report.passed
-                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
-                    : "bg-red-500/10 text-red-600 dark:text-red-400"
-                }`}
+        <>
+          <ReportCard
+            fileName={result.fileName}
+            report={result.report}
+            docTypeLabel={DOC_TYPE_LABELS[result.report.docType]}
+            onRetry={() => inputRef.current?.click()}
+            headerActions={<ShareButton fileName={result.fileName} report={result.report} />}
+            onRuleFocus={
+              result.paragraphs
+                ? (rule) => {
+                    setFocusedRule(rule);
+                    setShowPreview(true);
+                  }
+                : undefined
+            }
+            focusedRuleId={focusedRule?.id}
+          />
+
+          {result.paragraphs && result.paragraphs.length > 0 && (
+            <div className="flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => setShowPreview((v) => !v)}
+                className="self-start inline-flex items-center gap-1.5 text-sm font-medium text-black/60 dark:text-white/60 hover:text-[var(--accent)] transition-colors"
               >
-                {result.report.passed ? "Đạt thể thức" : "Chưa đạt"}
-              </span>
-              {!result.report.passed && (
-                <button
-                  type="button"
-                  onClick={() => inputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--accent)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]/25 rounded-full px-3 py-1.5 transition-all hover:ring-[var(--accent)]/50 hover:-translate-y-0.5"
-                >
-                  <RefreshCw className="w-3.5 h-3.5" strokeWidth={2} />
-                  Sửa xong, kiểm tra lại
-                </button>
+                <ChevronDown className={`w-4 h-4 transition-transform ${showPreview ? "rotate-180" : ""}`} />
+                {showPreview ? "Ẩn văn bản gốc" : "Xem văn bản gốc (highlight lỗi)"}
+              </button>
+              {showPreview && (
+                <DocumentPreview
+                  paragraphs={result.paragraphs}
+                  highlightIndexes={new Set(focusedRule?.evidenceParagraphIndexes ?? [])}
+                  highlightStatus={focusedRule?.status ?? null}
+                />
               )}
             </div>
-          </div>
-
-          <div className="flex flex-wrap gap-2">
-            {filterOptions.map((opt) => {
-              const active = filter === opt.value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => setFilter(opt.value)}
-                  disabled={opt.count === 0 && opt.value !== "all"}
-                  className={`inline-flex items-center gap-1.5 text-sm font-medium rounded-full px-3.5 py-1.5 border transition-all disabled:opacity-35 disabled:cursor-not-allowed ${
-                    active
-                      ? "bg-[var(--accent)] text-white border-[var(--accent)] shadow-md shadow-[var(--accent)]/25"
-                      : "bg-[var(--card)] text-black/70 dark:text-white/70 border-[var(--border)] hover:border-[var(--accent)]/50 hover:-translate-y-0.5"
-                  }`}
-                >
-                  {opt.label}
-                  <span
-                    className={`text-xs rounded-full px-1.5 ${
-                      active ? "bg-white/20" : "bg-black/5 dark:bg-white/10"
-                    }`}
-                  >
-                    {opt.count}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
-
-          {visibleResults.length === 0 ? (
-            <p className="text-center text-sm text-black/50 dark:text-white/50 py-8">
-              Không có tiêu chí nào ở mục này.
-            </p>
-          ) : (
-            <ul className="flex flex-col gap-3 max-h-[32rem] overflow-y-auto pr-1 -mr-1">
-              {visibleResults.map((r, i) => {
-                const meta = STATUS_META[r.status];
-                const Icon = meta.icon;
-                return (
-                  <li
-                    key={r.id}
-                    style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}
-                    className={`animate-fade-in-up rounded-xl border border-[var(--border)] border-l-4 ${meta.borderClass} bg-[var(--card)] p-4 flex flex-col gap-1.5 shadow-sm hover:shadow-md transition-shadow`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-medium inline-flex items-center gap-2">
-                        <Icon className={`w-4 h-4 shrink-0 ${meta.iconClass}`} strokeWidth={2} />
-                        {r.label}
-                      </span>
-                      <span className={`shrink-0 text-xs font-medium rounded-full px-2.5 py-1 ${meta.badgeClass}`}>
-                        {meta.label}
-                      </span>
-                    </div>
-                    <p className="text-sm text-black/70 dark:text-white/70 pl-6">{r.message}</p>
-                    {r.suggestion && (
-                      <p className="text-sm text-black/80 dark:text-white/80 pl-6 flex gap-1.5">
-                        <span className="shrink-0 font-semibold text-[var(--accent)]">Giải pháp:</span>
-                        <span>{r.suggestion}</span>
-                      </p>
-                    )}
-                    <p className="text-xs text-black/35 dark:text-white/35 pl-6">{r.reference}</p>
-                  </li>
-                );
-              })}
-            </ul>
           )}
-        </div>
+        </>
       )}
     </div>
   );

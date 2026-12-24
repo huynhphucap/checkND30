@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { parseDocx } from "@/lib/docx/parseDocx";
 import { checkCongVan } from "@/lib/checkers/congvan";
+import { checkQuyetDinh } from "@/lib/checkers/quyetdinh";
+import type { DocType } from "@/lib/checkers/types";
 import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
 
 export const runtime = "nodejs";
@@ -33,11 +35,16 @@ export async function POST(request: Request) {
     );
   }
 
+  const docTypeField = formData.get("docType");
+  const docType: DocType = docTypeField === "quyet_dinh" ? "quyet_dinh" : "cong_van";
+
   let report;
+  let paragraphs: string[];
   try {
     const buffer = Buffer.from(await file.arrayBuffer());
     const parsed = await parseDocx(buffer);
-    report = checkCongVan(parsed);
+    report = docType === "quyet_dinh" ? checkQuyetDinh(parsed) : checkCongVan(parsed);
+    paragraphs = parsed.paragraphs.map((p) => p.text);
   } catch (err) {
     console.error("Lỗi khi phân tích file docx:", err);
     return NextResponse.json(
@@ -69,5 +76,5 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json({ fileName: file.name, report });
+  return NextResponse.json({ fileName: file.name, report, paragraphs });
 }

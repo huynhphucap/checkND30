@@ -2,10 +2,16 @@
 
 # Dự án: Check Nghị định 30
 
-App Next.js kiểm tra thể thức văn bản hành chính (hiện hỗ trợ **Công văn**)
-theo Nghị định 30/2020/NĐ-CP, Phụ lục I. Người dùng upload file `.docx`, hệ
-thống phân tích font, cỡ chữ, lề trang, quốc hiệu/tiêu ngữ, số ký hiệu, ngày
-tháng, nơi nhận... và trả báo cáo Đạt/Không đạt/Cần kiểm tra cho từng tiêu chí.
+App Next.js kiểm tra thể thức văn bản hành chính (hỗ trợ **Công văn** và
+**Quyết định**) theo Nghị định 30/2020/NĐ-CP, Phụ lục I. Người dùng upload
+file `.docx`, hệ thống phân tích font, cỡ chữ, lề trang, quốc hiệu/tiêu ngữ,
+số ký hiệu, ngày tháng, nơi nhận... và trả báo cáo Đạt/Không đạt/Cần kiểm
+tra cho từng tiêu chí, kèm highlight trực tiếp trên nội dung văn bản gốc.
+
+Tính năng: kiểm tra 1 file (trang chủ), kiểm tra hàng loạt (`/batch`), lịch
+sử kiểm tra cho người đã đăng nhập (`/history`), chia sẻ kết quả qua link
+công khai hết hạn sau 90 ngày (`/share/[id]`), xuất báo cáo PDF (in trình
+duyệt), và xem văn bản gốc kèm highlight đúng đoạn gây lỗi.
 
 ## Stack
 - Next.js 16 (App Router) + TypeScript + Tailwind v4
@@ -23,10 +29,26 @@ việc. Push cả 2 nhánh mỗi lần.
 
 ## File chính
 - `src/lib/docx/parseDocx.ts` — parser `.docx` (fast-xml-parser)
-- `src/lib/checkers/congvan.ts` — rule engine kiểm tra Công văn
-- `src/components/UploadChecker.tsx` — UI upload + kết quả + toast
+- `src/lib/checkers/common.ts` — các tiêu chí dùng chung mọi loại văn bản
+  (`buildCommonRules`) + helper (normalize, findMinimalRunWindow...)
+- `src/lib/checkers/congvan.ts` / `quyetdinh.ts` — rule engine riêng từng
+  loại văn bản (gọi `buildCommonRules` rồi thêm/loại trừ tiêu chí đặc thù)
+- `src/lib/checkers/docTypeLabels.ts` — nhãn hiển thị loại văn bản dùng
+  chung cho mọi trang (dropdown, history, share...)
+- `src/components/ReportCard.tsx` — card kết quả dùng chung (summary, filter,
+  danh sách tiêu chí, nút Tải PDF/Chia sẻ, click 1 tiêu chí để highlight)
+- `src/components/DocumentPreview.tsx` — panel xem văn bản gốc, highlight
+  đoạn văn theo tiêu chí đang chọn (`evidenceParagraphIndexes`)
+- `src/components/UploadChecker.tsx` — UI upload 1 file + dropdown loại văn
+  bản + kết quả + toast
+- `src/components/BatchChecker.tsx` — UI kiểm tra hàng loạt (`/batch`)
 - `src/components/TopBar.tsx` — thanh bar ngang trên cùng
-- `src/app/api/check/route.ts` — API nhận file, verify Firebase ID token
+- `src/app/api/check/route.ts` — API nhận file, verify Firebase ID token,
+  trả kèm `paragraphs` (text thuần) để FE highlight
+- `src/app/api/share/route.ts` — tạo bản ghi `shared_reports` (hết hạn 90
+  ngày), yêu cầu đăng nhập
+- `src/app/history/page.tsx`, `src/app/share/[id]/page.tsx` — trang lịch sử
+  (owner-only) và trang xem kết quả chia sẻ (public, đọc qua admin SDK)
 
 ## Quyết định/bug quan trọng đã sửa — đừng làm lại hoặc sửa ngược
 1. `parseDocx.ts` dùng `preserveOrder: true` để giữ **đúng thứ tự thật**
@@ -54,6 +76,26 @@ việc. Push cả 2 nhánh mỗi lần.
 7. Trước khi test lại bằng `npm run start`, luôn kill sạch tiến trình cũ
    (`pkill -9 -f "next-server"; pkill -9 -f "next start"`) — tiến trình
    cũ dễ bị bỏ sót, khiến test chạy nhầm code cũ.
+8. `firestore.indexes.json` có composite index `checks` (userId + createdAt)
+   cho trang `/history` — nhớ `firebase deploy --only firestore:indexes`
+   sau khi đổi file này (sandbox dev không có quyền deploy Firebase).
+9. Trang `/share/[id]` đọc Firestore qua admin SDK **phải** bọc try/catch
+   (xem `fetchSharedReport`) — nếu thiếu biến môi trường
+   `FIREBASE_PROJECT_ID`/`FIREBASE_CLIENT_EMAIL`/`FIREBASE_PRIVATE_KEY`
+   (VD môi trường dev không có) sẽ throw và crash cả trang thay vì hiện
+   thông báo lỗi gọn gàng.
+10. Test UI trong sandbox không có Firebase thật: tạo tạm `.env.local` với
+    giá trị `NEXT_PUBLIC_FIREBASE_*` giả (không phải key thật) để tránh lỗi
+    `auth/invalid-api-key` chặn render, rồi **xoá ngay** sau khi test xong —
+    không bao giờ commit file này.
+11. `buildCommonRules(doc, extraBodyFontExclusions)` ở `common.ts` dùng
+    chung cho mọi loại văn bản; tham số thứ 2 là tập chỉ số đoạn văn cần
+    loại khỏi check "cỡ chữ nội dung 13-14pt" (VD trích yếu "V/v..." của
+    Công văn — Quyết định không cần loại gì vì tên loại văn bản + trích yếu
+    của Quyết định cùng cỡ chữ với nội dung chính).
+12. Mỗi `RuleResult` có `evidenceParagraphIndexes?: number[]` để
+    `DocumentPreview` biết highlight đúng đoạn nào; chỉ set khi rule gắn với
+    (các) đoạn văn cụ thể, bỏ trống với rule ở mức tài liệu (khổ giấy, lề).
 
 ## Việc đang dở / đã đề xuất nhưng CHƯA làm (chờ người dùng xác nhận)
 - Lỗi layout mobile (~390px): card tóm tắt kết quả (điểm số + tên file +
