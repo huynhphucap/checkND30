@@ -1,9 +1,30 @@
 import { NextResponse } from "next/server";
-import { parseDocx } from "@/lib/docx/parseDocx";
+import { parseDocx, type ParsedDocx } from "@/lib/docx/parseDocx";
 import { checkCongVan } from "@/lib/checkers/congvan";
 import { checkQuyetDinh } from "@/lib/checkers/quyetdinh";
-import type { DocType } from "@/lib/checkers/types";
+import { checkNghiQuyet } from "@/lib/checkers/nghiquyet";
+import { checkChiThi } from "@/lib/checkers/chithi";
+import { checkBaoCao } from "@/lib/checkers/baocao";
+import { checkToTrinh } from "@/lib/checkers/totrinh";
+import { checkThongBao } from "@/lib/checkers/thongbao";
+import { checkCongDien } from "@/lib/checkers/congdien";
+import { checkGiayMoi } from "@/lib/checkers/giaymoi";
+import { checkGiayGioiThieu } from "@/lib/checkers/giaygioithieu";
+import type { CheckReport, DocType, PreviousCheckSummary } from "@/lib/checkers/types";
 import { getAdminAuth, getAdminDb } from "@/lib/firebase/admin";
+
+const CHECKERS: Record<DocType, (doc: ParsedDocx) => CheckReport> = {
+  cong_van: checkCongVan,
+  quyet_dinh: checkQuyetDinh,
+  nghi_quyet: checkNghiQuyet,
+  chi_thi: checkChiThi,
+  bao_cao: checkBaoCao,
+  to_trinh: checkToTrinh,
+  thong_bao: checkThongBao,
+  cong_dien: checkCongDien,
+  giay_moi: checkGiayMoi,
+  giay_gioi_thieu: checkGiayGioiThieu,
+};
 
 export const runtime = "nodejs";
 
@@ -36,14 +57,14 @@ export async function POST(request: Request) {
   }
 
   const docTypeField = formData.get("docType");
-  const docType: DocType = docTypeField === "quyet_dinh" ? "quyet_dinh" : "cong_van";
+  const docType: DocType = typeof docTypeField === "string" && docTypeField in CHECKERS ? (docTypeField as DocType) : "cong_van";
 
   let report;
   let paragraphs: string[];
   try {
     const buffer = Buffer.from(await file.arrayBuffer());
     const parsed = await parseDocx(buffer);
-    report = docType === "quyet_dinh" ? checkQuyetDinh(parsed) : checkCongVan(parsed);
+    report = CHECKERS[docType](parsed);
     paragraphs = parsed.paragraphs.map((p) => p.text);
   } catch (err) {
     console.error("Lỗi khi phân tích file docx:", err);
@@ -56,10 +77,37 @@ export async function POST(request: Request) {
   const authHeader = request.headers.get("authorization");
   const idToken = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
 
+  let previousCheck: PreviousCheckSummary | null = null;
+
   if (idToken) {
     try {
       const decoded = await getAdminAuth().verifyIdToken(idToken);
-      await getAdminDb()
+      const db = getAdminDb();
+
+      // Tra lần kiểm tra gần nhất CÙNG TÊN FILE của người dùng này (trước khi ghi bản ghi mới),
+      // để FE hiện banner đối chiếu điểm/lỗi đã sửa so với lần trước.
+      try {
+        const prevSnap = await db
+          .collection("checks")
+          .where("userId", "==", decoded.uid)
+          .where("fileName", "==", file.name)
+          .orderBy("createdAt", "desc")
+          .limit(1)
+          .get();
+        if (!prevSnap.empty) {
+          const d = prevSnap.docs[0].data();
+          previousCheck = {
+            score: typeof d.score === "number" ? d.score : 0,
+            passed: Boolean(d.passed),
+            results: Array.isArray(d.results) ? d.results : [],
+            createdAt: d.createdAt?.toDate ? d.createdAt.toDate().toISOString() : null,
+          };
+        }
+      } catch (err) {
+        console.error("Không thể tra lịch sử để đối chiếu:", err);
+      }
+
+      await db
         .collection("checks")
         .add({
           userId: decoded.uid,
@@ -76,5 +124,5 @@ export async function POST(request: Request) {
     }
   }
 
-  return NextResponse.json({ fileName: file.name, report, paragraphs });
+  return NextResponse.json({ fileName: file.name, report, paragraphs, previousCheck });
 }

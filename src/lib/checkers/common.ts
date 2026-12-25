@@ -89,7 +89,7 @@ export interface NoiNhanInfo {
   noiNhanListIndexes: number[];
 }
 
-function findNoiNhanInfo(paragraphs: DocxParagraph[]): NoiNhanInfo {
+export function findNoiNhanInfo(paragraphs: DocxParagraph[]): NoiNhanInfo {
   const noiNhanIdx = findParagraphIndex(paragraphs, (t) => /n[ơo]i nh[ậa]n\s*:/i.test(t));
   const noiNhanBlockIndexes = new Set<number>();
   if (noiNhanIdx >= 0) {
@@ -497,6 +497,81 @@ export function buildCommonRules(doc: ParsedDocx, extraBodyFontExclusions: Set<n
   });
 
   return results;
+}
+
+/**
+ * Tên loại văn bản (NGHỊ QUYẾT, CHỈ THỊ, BÁO CÁO...) - Phụ lục I Mục II.5b quy định in hoa,
+ * đậm, canh giữa, cỡ chữ 13-14 (giống nội dung chính, không cần loại khỏi check cỡ chữ như
+ * trích yếu Công văn). Dùng chung cho mọi loại văn bản có tên loại (trừ Công văn - không in
+ * tên loại mà chỉ có trích yếu "V/v...").
+ */
+export function buildTenLoaiVanBanRule(doc: ParsedDocx, tenLoaiStripped: string, tenLoaiDisplay: string): RuleResult {
+  const { paragraphs } = doc;
+  const match = (t: string) => new RegExp(`^${tenLoaiStripped}\\s*:?\\s*$`).test(stripDiacritics(t).toLowerCase());
+  const idx = findParagraphIndex(paragraphs, match);
+  const p = idx >= 0 ? paragraphs[idx] : undefined;
+  const issues: string[] = [];
+  if (p) {
+    if (p.alignment !== "center") issues.push("chưa canh giữa");
+    if (!runsAreBold(p.runs)) issues.push("chưa in đậm");
+  }
+  const ok = !!p && issues.length === 0;
+  return {
+    id: "tieu_de_loai_van_ban",
+    label: `Tên loại văn bản "${tenLoaiDisplay}"`,
+    status: !p ? "fail" : ok ? "pass" : "warning",
+    message: !p
+      ? `Không tìm thấy dòng "${tenLoaiDisplay}" làm tên loại văn bản.`
+      : ok
+        ? `Đạt: dòng "${tenLoaiDisplay}" in hoa, đậm, canh giữa.`
+        : `Tìm thấy dòng "${tenLoaiDisplay}" nhưng ${issues.join(", ")}.`,
+    suggestion: !p
+      ? `Thêm dòng "${tenLoaiDisplay}" ngay dưới địa danh/ngày tháng, in hoa, đậm, cỡ chữ 13-14, canh giữa; trích yếu nội dung ngay bên dưới.`
+      : ok
+        ? undefined
+        : `Bôi đen dòng "${tenLoaiDisplay}" rồi: ${[
+            issues.includes("chưa canh giữa") && "canh giữa (Ctrl+E)",
+            issues.includes("chưa in đậm") && "bật in đậm (Ctrl+B)",
+          ]
+            .filter(Boolean)
+            .join(", ")}.`,
+    reference: REF_PHU_LUC_I,
+    evidenceParagraphIndexes: idx >= 0 ? [idx] : undefined,
+  };
+}
+
+/**
+ * "Kính gửi" chỉ bắt buộc với Tờ trình, Báo cáo (cơ quan cấp dưới gửi cơ quan cấp trên) và
+ * Công văn (Phụ lục I, Mục II.9.b) - không phải Tờ trình/Báo cáo nào cũng gửi cấp trên (có
+ * loại lưu hành nội bộ), nên thiếu dòng này chỉ ở mức cảnh báo, không tính fail.
+ */
+export function buildKinhGuiRule(doc: ParsedDocx): RuleResult {
+  const { paragraphs } = doc;
+  const kinhGuiIdx = findParagraphIndex(paragraphs, (t) => stripDiacritics(t).toLowerCase().includes("kinh gui"));
+  if (kinhGuiIdx < 0) {
+    return {
+      id: "kinh_gui",
+      label: '"Kính gửi" nơi nhận chính',
+      status: "warning",
+      message:
+        'Không tìm thấy dòng "Kính gửi" ở đầu văn bản - chỉ bắt buộc khi văn bản gửi cơ quan, tổ chức cấp trên; bỏ qua nếu văn bản lưu hành nội bộ.',
+      suggestion: 'Nếu văn bản gửi cấp trên, thêm dòng "Kính gửi: [tên cơ quan cấp trên]" ngay dưới trích yếu nội dung.',
+      reference: REF_PHU_LUC_I,
+    };
+  }
+  const { noiNhanListLines } = findNoiNhanInfo(paragraphs);
+  const hasNhuTren = noiNhanListLines.some((p) => /nhu tren/.test(stripDiacritics(normalize(p.text)).toLowerCase()));
+  return {
+    id: "kinh_gui",
+    label: '"Kính gửi" nơi nhận chính',
+    status: hasNhuTren ? "pass" : "warning",
+    message: hasNhuTren
+      ? `Đạt: có dòng "Kính gửi" ("${normalize(paragraphs[kinhGuiIdx].text).slice(0, 60)}") và mục Nơi nhận có dòng "Như trên".`
+      : `Tìm thấy dòng "Kính gửi" nhưng mục Nơi nhận chưa có dòng "Như trên" để tránh lặp lại danh sách nơi nhận.`,
+    suggestion: hasNhuTren ? undefined : 'Thêm dòng "- Như trên;" vào đầu danh sách trong mục Nơi nhận.',
+    reference: REF_PHU_LUC_I,
+    evidenceParagraphIndexes: [kinhGuiIdx],
+  };
 }
 
 export function scoreAndPass(results: RuleResult[]): { score: number; passed: boolean } {

@@ -2,8 +2,9 @@
 
 # Dự án: Check Nghị định 30
 
-App Next.js kiểm tra thể thức văn bản hành chính (hỗ trợ **Công văn** và
-**Quyết định**) theo Nghị định 30/2020/NĐ-CP, Phụ lục I. Người dùng upload
+App Next.js kiểm tra thể thức văn bản hành chính (hỗ trợ **Công văn, Quyết
+định, Nghị quyết, Chỉ thị, Báo cáo, Tờ trình, Thông báo, Công điện, Giấy
+mời, Giấy giới thiệu**) theo Nghị định 30/2020/NĐ-CP, Phụ lục I. Người dùng upload
 file `.docx`, hệ thống phân tích font, cỡ chữ, lề trang, quốc hiệu/tiêu ngữ,
 số ký hiệu, ngày tháng, nơi nhận... và trả báo cáo Đạt/Không đạt/Cần kiểm
 tra cho từng tiêu chí, kèm highlight trực tiếp trên nội dung văn bản gốc.
@@ -31,8 +32,11 @@ việc. Push cả 2 nhánh mỗi lần.
 - `src/lib/docx/parseDocx.ts` — parser `.docx` (fast-xml-parser)
 - `src/lib/checkers/common.ts` — các tiêu chí dùng chung mọi loại văn bản
   (`buildCommonRules`) + helper (normalize, findMinimalRunWindow...)
-- `src/lib/checkers/congvan.ts` / `quyetdinh.ts` — rule engine riêng từng
-  loại văn bản (gọi `buildCommonRules` rồi thêm/loại trừ tiêu chí đặc thù)
+- `src/lib/checkers/congvan.ts`, `quyetdinh.ts`, `nghiquyet.ts`, `chithi.ts`,
+  `baocao.ts`, `totrinh.ts`, `thongbao.ts`, `congdien.ts`, `giaymoi.ts`,
+  `giaygioithieu.ts` — rule engine riêng từng loại văn bản (gọi
+  `buildCommonRules` rồi thêm/loại trừ tiêu chí đặc thù); `api/check/route.ts`
+  dispatch qua map `CHECKERS: Record<DocType, ...>`
 - `src/lib/checkers/docTypeLabels.ts` — nhãn hiển thị loại văn bản dùng
   chung cho mọi trang (dropdown, history, share...)
 - `src/components/ReportCard.tsx` — card kết quả dùng chung (summary, filter,
@@ -122,6 +126,32 @@ việc. Push cả 2 nhánh mỗi lần.
     KHÔNG xử lý file, viền dropdown chuyển đỏ (`border-red-500`) + hiện
     dòng chữ đỏ dưới dropdown + toast lỗi. Lỗi tự xoá khi người dùng chọn
     lại giá trị hợp lệ.
+16. 8 loại văn bản bổ sung (Nghị quyết, Chỉ thị, Báo cáo, Tờ trình, Thông
+    báo, Công điện, Giấy mời, Giấy giới thiệu) dùng chung 2 helper mới ở
+    `common.ts`: `buildTenLoaiVanBanRule(doc, tenLoaiStripped, tenLoaiDisplay)`
+    kiểm tra dòng tên loại in hoa/đậm/canh giữa (Phụ lục I Mục II.5b - không
+    cần loại khỏi check cỡ chữ 13-14, giống Quyết định), và
+    `buildKinhGuiRule(doc)` kiểm tra "Kính gửi" + "Nơi nhận: Như trên" (Mục
+    II.9b) **chỉ** dùng cho Tờ trình/Báo cáo (ở mức `warning` vì không phải
+    Tờ trình/Báo cáo nào cũng gửi cấp trên). Nghị quyết (cá biệt) thêm check
+    "Điều 1, Điều 2..." giống Quyết định (duplicate logic, không refactor
+    chung với `quyetdinh.ts` để tránh động vào file đã chạy ổn định). Chỉ
+    thị/Báo cáo/Tờ trình/Thông báo/Công điện/Giấy mời/Giấy giới thiệu KHÔNG
+    bắt buộc cấu trúc "Điều" (Phụ lục I Mục II.6.c: bố cục phần/chương/mục/
+    điều là tuỳ chọn theo tên loại, không áp đặt cho mọi loại). `DOC_TYPE_OPTIONS`
+    dùng chung nên dropdown ở `UploadChecker.tsx`/`BatchChecker.tsx` tự động
+    có đủ 10 loại, không cần sửa UI dropdown. `api/check/route.ts` dispatch
+    qua `CHECKERS: Record<DocType, (doc) => CheckReport>`.
+17. Đối chiếu lịch sử: `api/check/route.ts` tra Firestore (trước khi ghi bản
+    ghi mới) lần kiểm tra gần nhất **cùng `userId` + `fileName`**, trả về
+    `previousCheck: PreviousCheckSummary | null` kèm response - cần composite
+    index `checks` (userId + fileName + createdAt) trong
+    `firestore.indexes.json` (nhớ deploy lại). `UploadChecker.tsx` so khớp
+    từng tiêu chí theo `id` (ổn định trong cùng loại văn bản) để đếm số lỗi
+    đã sửa/mới phát sinh, hiện banner ngay trên `ReportCard` (chỉ áp dụng
+    trang chủ, kiểm tra 1 file - không áp dụng cho `/batch`). Chỉ hiện với
+    người dùng đã đăng nhập (ẩn danh không có lịch sử nên `previousCheck`
+    luôn `null`).
 
 ## Lưu ý bảo mật
 KHÔNG BAO GIỜ ghi API key, service-account private key, token hay email

@@ -12,11 +12,29 @@ export interface RuleResult {
   evidenceParagraphIndexes?: number[];
 }
 
-export type DocType = "cong_van" | "quyet_dinh";
+export type DocType =
+  | "cong_van"
+  | "quyet_dinh"
+  | "nghi_quyet"
+  | "chi_thi"
+  | "bao_cao"
+  | "to_trinh"
+  | "thong_bao"
+  | "cong_dien"
+  | "giay_moi"
+  | "giay_gioi_thieu";
 
 export interface CheckReport {
   docType: DocType;
   score: number;
   passed: boolean;
   results: RuleResult[];
+}
+
+/** Tóm tắt lần kiểm tra gần nhất cùng tên file, để FE đối chiếu với kết quả vừa kiểm tra. */
+export interface PreviousCheckSummary {
+  score: number;
+  passed: boolean;
+  results: RuleResult[];
+  createdAt: string | null;
 }

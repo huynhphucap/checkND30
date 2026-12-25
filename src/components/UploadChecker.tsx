@@ -2,8 +2,8 @@
 
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { ChevronDown, FileText, Loader2, UploadCloud } from "lucide-react";
-import type { CheckReport, DocType, RuleResult } from "@/lib/checkers/types";
+import { ChevronDown, FileText, Loader2, Minus, TrendingDown, TrendingUp, UploadCloud } from "lucide-react";
+import type { CheckReport, DocType, PreviousCheckSummary, RuleResult } from "@/lib/checkers/types";
 import { DOC_TYPE_LABELS, DOC_TYPE_OPTIONS } from "@/lib/checkers/docTypeLabels";
 import { getFirebaseAuth } from "@/lib/firebase/client";
 import ReportCard from "@/components/ReportCard";
@@ -16,6 +16,35 @@ interface CheckResponse {
   fileName: string;
   report: CheckReport;
   paragraphs?: string[];
+  previousCheck?: PreviousCheckSummary | null;
+}
+
+function formatCompareDate(iso: string | null) {
+  if (!iso) return "lần trước";
+  return new Date(iso).toLocaleString("vi-VN", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+/** So trạng thái từng tiêu chí (theo id, ổn định trong cùng 1 loại văn bản) với lần kiểm tra
+ * trước để đếm số lỗi đã sửa / số lỗi mới phát sinh. */
+function compareWithPrevious(current: RuleResult[], previous: PreviousCheckSummary) {
+  const prevStatusById = new Map(previous.results.map((r) => [r.id, r.status]));
+  let fixedCount = 0;
+  let newIssueCount = 0;
+  for (const r of current) {
+    const prevStatus = prevStatusById.get(r.id);
+    if (prevStatus === undefined) continue;
+    const wasIssue = prevStatus === "fail" || prevStatus === "warning";
+    const isIssue = r.status === "fail" || r.status === "warning";
+    if (wasIssue && !isIssue) fixedCount++;
+    if (!wasIssue && isIssue) newIssueCount++;
+  }
+  return { fixedCount, newIssueCount };
 }
 
 export default function UploadChecker() {
@@ -108,6 +137,11 @@ export default function UploadChecker() {
     const file = e.dataTransfer.files?.[0];
     if (file) void handleFile(file);
   }
+
+  const comparison =
+    result?.previousCheck ? compareWithPrevious(result.report.results, result.previousCheck) : null;
+  const scoreDelta =
+    result?.previousCheck ? result.report.score - result.previousCheck.score : 0;
 
   return (
     <div className="w-full max-w-2xl mx-auto flex flex-col gap-6">
@@ -209,6 +243,37 @@ export default function UploadChecker() {
           )}
         </div>
       </div>
+
+      {result && comparison && result.previousCheck && (
+        <div
+          className={`flex items-start gap-3 rounded-lg border p-4 text-sm animate-fade-in-up ${
+            scoreDelta < 0 || comparison.newIssueCount > 0
+              ? "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+              : scoreDelta > 0 || comparison.fixedCount > 0
+                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
+                : "border-[var(--border)] bg-[var(--card)] text-black/60 dark:text-white/60"
+          }`}
+        >
+          {scoreDelta > 0 ? (
+            <TrendingUp className="w-5 h-5 shrink-0 mt-0.5" />
+          ) : scoreDelta < 0 ? (
+            <TrendingDown className="w-5 h-5 shrink-0 mt-0.5" />
+          ) : (
+            <Minus className="w-5 h-5 shrink-0 mt-0.5" />
+          )}
+          <div>
+            <p className="font-semibold">
+              So với lần kiểm tra trước ({formatCompareDate(result.previousCheck.createdAt)}): điểm{" "}
+              {result.previousCheck.score} → {result.report.score}
+              {scoreDelta !== 0 ? ` (${scoreDelta > 0 ? "+" : ""}${scoreDelta})` : ""}
+            </p>
+            <p className="mt-0.5 opacity-90">
+              Đã sửa {comparison.fixedCount} lỗi
+              {comparison.newIssueCount > 0 ? `, phát sinh ${comparison.newIssueCount} lỗi mới` : ""}.
+            </p>
+          </div>
+        </div>
+      )}
 
       {result && (
         <>
