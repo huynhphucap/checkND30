@@ -45,44 +45,45 @@ export default function AuthButton() {
         type="button"
         onClick={handleSignIn}
         disabled={busy}
-        className="inline-flex items-center gap-2 text-sm font-medium rounded-full bg-[var(--card)] border border-[var(--border)] pl-3 pr-4 py-1.5 shadow-sm hover:shadow-md hover:border-[var(--accent)]/40 transition-all disabled:opacity-60"
+        className="inline-flex items-center gap-2 text-sm font-medium rounded-md bg-[var(--accent)] text-white pl-3 pr-3.5 py-1.5 hover:opacity-90 transition-opacity disabled:opacity-60"
       >
-        <LogIn className="w-4 h-4 text-[var(--accent)]" strokeWidth={2} />
-        Đăng nhập với Google
+        <LogIn className="w-4 h-4" strokeWidth={2} />
+        <span className="hidden sm:inline">Đăng nhập với Google</span>
+        <span className="sm:hidden">Đăng nhập</span>
       </button>
     );
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1">
       <Link
         href="/history"
         title="Lịch sử kiểm tra"
-        className="inline-flex items-center gap-1.5 text-sm font-medium rounded-full bg-[var(--card)] border border-[var(--border)] px-3 py-1.5 shadow-sm hover:shadow-md hover:border-[var(--accent)]/40 transition-all"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-black/60 dark:text-white/60 rounded-md px-2.5 py-1.5 hover:bg-black/5 dark:hover:bg-white/10 hover:text-[var(--foreground)] transition-colors"
       >
-        <History className="w-4 h-4 text-[var(--accent)]" strokeWidth={2} />
+        <History className="w-4 h-4" strokeWidth={2} />
         <span className="hidden sm:inline">Lịch sử</span>
       </Link>
-      <div className="flex items-center gap-3 rounded-full bg-[var(--card)] border border-[var(--border)] pl-1.5 pr-1.5 py-1.5 shadow-sm">
-      {user.photoURL ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={user.photoURL} alt="" className="w-6 h-6 rounded-full" referrerPolicy="no-referrer" />
-      ) : (
-        <div className="w-6 h-6 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold flex items-center justify-center">
-          {(user.email ?? "?")[0]?.toUpperCase()}
-        </div>
-      )}
-      <span className="text-sm text-black/70 dark:text-white/70 max-w-[10rem] truncate">
-        {user.email}
-      </span>
-      <button
-        type="button"
-        onClick={handleSignOut}
-        title="Đăng xuất"
-        className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
-      >
-        <LogOut className="w-4 h-4 text-black/50 dark:text-white/50" strokeWidth={2} />
-      </button>
+      <div className="flex items-center gap-2 rounded-md pl-2 pr-1 py-1 ml-1 border border-[var(--border)]">
+        {user.photoURL ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={user.photoURL} alt="" className="w-6 h-6 rounded-full" referrerPolicy="no-referrer" />
+        ) : (
+          <div className="w-6 h-6 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-semibold flex items-center justify-center">
+            {(user.email ?? "?")[0]?.toUpperCase()}
+          </div>
+        )}
+        <span className="text-sm text-black/70 dark:text-white/70 max-w-[10rem] truncate">
+          {user.email}
+        </span>
+        <button
+          type="button"
+          onClick={handleSignOut}
+          title="Đăng xuất"
+          className="w-6 h-6 flex items-center justify-center rounded hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+        >
+          <LogOut className="w-3.5 h-3.5 text-black/50 dark:text-white/50" strokeWidth={2} />
+        </button>
       </div>
     </div>
   );

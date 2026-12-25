@@ -131,7 +131,7 @@ export default function BatchChecker() {
           value={docType}
           onChange={(e) => setDocType(e.target.value as DocType)}
           disabled={running}
-          className="text-sm font-medium rounded-full bg-[var(--card)] border border-[var(--border)] px-3 py-1.5 shadow-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/40"
+          className="text-sm font-medium rounded-md bg-[var(--card)] border border-[var(--border)] px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/30 focus:border-[var(--accent)]"
         >
           {DOC_TYPE_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
@@ -149,19 +149,15 @@ export default function BatchChecker() {
         onDragLeave={() => setDragActive(false)}
         onDrop={onDrop}
         onClick={() => inputRef.current?.click()}
-        className={`group rounded-2xl border-2 border-dashed p-10 md:p-12 text-center transition-all duration-200 cursor-pointer ${
+        className={`rounded-lg border border-dashed p-10 md:p-12 text-center transition-colors duration-150 cursor-pointer ${
           dragActive
-            ? "border-[var(--accent)] bg-[var(--accent-soft)] scale-[1.01]"
-            : "border-black/15 dark:border-white/15 bg-[var(--card)]/50 hover:border-[var(--accent)]/50 hover:bg-[var(--accent-soft)]/50"
+            ? "border-[var(--accent)] bg-[var(--accent-soft)]"
+            : "border-black/15 dark:border-white/15 bg-[var(--card)] hover:border-[var(--accent)]/50"
         }`}
       >
         <input ref={inputRef} type="file" accept=".docx" multiple className="hidden" onChange={onInputChange} />
-        <div
-          className={`mx-auto mb-4 w-14 h-14 rounded-2xl flex items-center justify-center transition-transform duration-200 ${
-            dragActive ? "scale-110" : "group-hover:scale-105"
-          } bg-[var(--accent-soft)] text-[var(--accent)]`}
-        >
-          <UploadCloud className="w-7 h-7" strokeWidth={2} />
+        <div className="mx-auto mb-4 w-12 h-12 rounded-lg flex items-center justify-center bg-[var(--accent-soft)] text-[var(--accent)]">
+          <UploadCloud className="w-6 h-6" strokeWidth={2} />
         </div>
         <p className="font-medium">Kéo thả nhiều file .docx vào đây</p>
         <p className="text-sm text-black/50 dark:text-white/50 mt-1 mb-5">
@@ -173,7 +169,7 @@ export default function BatchChecker() {
             e.stopPropagation();
             inputRef.current?.click();
           }}
-          className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[var(--accent)] to-fuchsia-500 text-white text-sm font-semibold px-5 py-2.5 shadow-md shadow-[var(--accent)]/20 transition-all hover:shadow-lg hover:shadow-[var(--accent)]/30 hover:-translate-y-0.5"
+          className="inline-flex items-center gap-2 rounded-md bg-[var(--accent)] text-white text-sm font-medium px-4 py-2 transition-opacity hover:opacity-90"
         >
           <UploadCloud className="w-4 h-4" strokeWidth={2.25} />
           Chọn nhiều file để kiểm tra
@@ -182,7 +178,7 @@ export default function BatchChecker() {
 
       {total > 0 && (
         <div className="flex flex-col gap-4 animate-fade-in-up">
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 shadow-sm">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-lg border border-[var(--border)] bg-[var(--card)] p-5">
             <div>
               <p className="text-2xl font-bold">{total}</p>
               <p className="text-xs text-black/50 dark:text-white/50">File</p>
@@ -219,7 +215,7 @@ export default function BatchChecker() {
               return (
                 <li
                   key={item.id}
-                  className="rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-sm overflow-hidden"
+                  className="rounded-lg border border-[var(--border)] bg-[var(--card)] overflow-hidden"
                 >
                   <button
                     type="button"

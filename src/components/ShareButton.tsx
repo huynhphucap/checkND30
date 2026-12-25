@@ -49,7 +49,7 @@ export default function ShareButton({ fileName, report }: { fileName: string; re
       onClick={handleShare}
       disabled={busy}
       title="Tạo link chia sẻ báo cáo (chỉ xem)"
-      className="inline-flex items-center gap-1.5 text-xs font-semibold text-black/60 dark:text-white/60 bg-black/5 dark:bg-white/10 ring-1 ring-[var(--border)] rounded-full px-3 py-1.5 transition-all hover:ring-[var(--accent)]/40 hover:-translate-y-0.5 disabled:opacity-50"
+      className="inline-flex items-center gap-1.5 text-xs font-medium text-black/60 dark:text-white/60 border border-[var(--border)] rounded-md px-2.5 py-1.5 transition-colors hover:border-[var(--accent)]/40 hover:text-[var(--foreground)] disabled:opacity-50"
     >
       {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Link2 className="w-3.5 h-3.5" strokeWidth={2} />}
       Chia sẻ

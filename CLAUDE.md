@@ -96,13 +96,15 @@ việc. Push cả 2 nhánh mỗi lần.
 12. Mỗi `RuleResult` có `evidenceParagraphIndexes?: number[]` để
     `DocumentPreview` biết highlight đúng đoạn nào; chỉ set khi rule gắn với
     (các) đoạn văn cụ thể, bỏ trống với rule ở mức tài liệu (khổ giấy, lề).
-
-## Việc đang dở / đã đề xuất nhưng CHƯA làm (chờ người dùng xác nhận)
-- Lỗi layout mobile (~390px): card tóm tắt kết quả (điểm số + tên file +
-  badge + nút "Sửa xong, kiểm tra lại") bị bóp vỡ chữ vì chỉ có 1 hàng
-  ngang — cần cho stack dọc (`flex-col`) ở màn hình nhỏ.
-- Card danh sách rule còn hơi "phẳng" — có thể thêm tint nền nhẹ theo màu
-  trạng thái (đỏ/vàng/xanh) để dễ quét mắt hơn.
+13. Giao diện theo phong cách **chuyên nghiệp, tối giản** (không dùng
+    gradient trang trí/hiệu ứng nổi bật): 1 màu nhấn xanh dương duy nhất
+    (`--accent`), nền trắng/xám nhạt, card viền mảnh `rounded-lg` gần như
+    không đổ bóng, nút bấm phẳng (accent đặc hoặc outline, không gradient/
+    không hover lift). Badge trạng thái (Đạt/Không đạt/pill điểm số) vẫn
+    giữ `rounded-full` vì là thành phần chức năng, không phải trang trí.
+    Card tiêu chí có tint nền nhạt theo màu trạng thái
+    (`STATUS_META.bgTintClass` ở `ReportCard.tsx`) để dễ quét mắt. Card tóm
+    tắt kết quả dùng `flex-col sm:flex-row` để không vỡ chữ ở mobile.
 
 ## Lưu ý bảo mật
 KHÔNG BAO GIỜ ghi API key, service-account private key, token hay email

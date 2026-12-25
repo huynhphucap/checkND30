@@ -1,12 +1,12 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
-  --accent: #4f46e5;
-  --accent-soft: #eef2ff;
+  --background: #fafafa;
+  --foreground: #18181b;
+  --accent: #2563eb;
+  --accent-soft: #eff6ff;
   --card: #ffffff;
-  --border: rgba(15, 23, 42, 0.08);
+  --border: rgba(24, 24, 27, 0.1);
 }
 
 @theme inline {
@@ -19,21 +19,17 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #05070f;
-    --foreground: #e5e7eb;
-    --accent: #818cf8;
-    --accent-soft: rgba(99, 102, 241, 0.12);
-    --card: #10131f;
-    --border: rgba(255, 255, 255, 0.08);
+    --background: #09090b;
+    --foreground: #f4f4f5;
+    --accent: #60a5fa;
+    --accent-soft: rgba(59, 130, 246, 0.14);
+    --card: #18181b;
+    --border: rgba(244, 244, 245, 0.1);
   }
 }
 
 body {
   background-color: var(--background);
-  background-image:
-    radial-gradient(60rem 30rem at 15% -10%, color-mix(in srgb, var(--accent) 16%, transparent), transparent),
-    radial-gradient(50rem 26rem at 110% 10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent);
-  background-repeat: no-repeat;
   color: var(--foreground);
   font-family: var(--font-sans), Arial, Helvetica, sans-serif;
 }
@@ -51,19 +47,6 @@ body {
 
 .animate-fade-in-up {
   animation: fade-in-up 0.35s ease-out both;
-}
-
-@keyframes gradient-x {
-  0% {
-    background-position: 0% 50%;
-  }
-  100% {
-    background-position: 200% 50%;
-  }
-}
-
-.animate-gradient-x {
-  animation: gradient-x 6s linear infinite;
 }
 
 /* In báo cáo (nút "Tải PDF"): chỉ hiện đúng 1 khối được đánh dấu .print-only-this, ẩn

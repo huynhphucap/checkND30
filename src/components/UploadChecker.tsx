@@ -107,7 +107,7 @@ export default function UploadChecker() {
           value={docType}
           onChange={(e) => setDocType(e.target.value as DocType)}
           disabled={loading}
-          className="text-sm font-medium rounded-full bg-[var(--card)] border border-[var(--border)] px-3 py-1.5 shadow-sm focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/40"
+          className="text-sm font-medium rounded-md bg-[var(--card)] border border-[var(--border)] px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/30 focus:border-[var(--accent)]"
         >
           {DOC_TYPE_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
@@ -128,16 +128,16 @@ export default function UploadChecker() {
           else e.preventDefault();
         }}
         onClick={() => !loading && inputRef.current?.click()}
-        className={`group rounded-2xl border-2 border-dashed p-10 md:p-12 text-center transition-all duration-200 ${
+        className={`rounded-lg border border-dashed p-10 md:p-12 text-center transition-colors duration-150 ${
           loading
-            ? "cursor-wait border-black/10 dark:border-white/10 bg-[var(--card)]/50"
+            ? "cursor-wait border-black/10 dark:border-white/10 bg-[var(--card)]"
             : "cursor-pointer"
         } ${
           dragActive
-            ? "border-[var(--accent)] bg-[var(--accent-soft)] scale-[1.01]"
+            ? "border-[var(--accent)] bg-[var(--accent-soft)]"
             : loading
               ? ""
-              : "border-black/15 dark:border-white/15 bg-[var(--card)]/50 hover:border-[var(--accent)]/50 hover:bg-[var(--accent-soft)]/50"
+              : "border-black/15 dark:border-white/15 bg-[var(--card)] hover:border-[var(--accent)]/50"
         }`}
       >
         <input
@@ -148,15 +148,11 @@ export default function UploadChecker() {
           onChange={onInputChange}
           disabled={loading}
         />
-        <div
-          className={`mx-auto mb-4 w-14 h-14 rounded-2xl flex items-center justify-center transition-transform duration-200 ${
-            dragActive ? "scale-110" : "group-hover:scale-105"
-          } bg-[var(--accent-soft)] text-[var(--accent)]`}
-        >
+        <div className="mx-auto mb-4 w-12 h-12 rounded-lg flex items-center justify-center bg-[var(--accent-soft)] text-[var(--accent)]">
           {loading ? (
-            <Loader2 className="w-7 h-7 animate-spin" strokeWidth={2} />
+            <Loader2 className="w-6 h-6 animate-spin" strokeWidth={2} />
           ) : (
-            <UploadCloud className="w-7 h-7" strokeWidth={2} />
+            <UploadCloud className="w-6 h-6" strokeWidth={2} />
           )}
         </div>
         <p className="font-medium">
@@ -172,13 +168,13 @@ export default function UploadChecker() {
             e.stopPropagation();
             inputRef.current?.click();
           }}
-          className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-[var(--accent)] to-fuchsia-500 text-white text-sm font-semibold px-5 py-2.5 shadow-md shadow-[var(--accent)]/20 transition-all hover:shadow-lg hover:shadow-[var(--accent)]/30 hover:-translate-y-0.5 disabled:opacity-50 disabled:pointer-events-none disabled:translate-y-0"
+          className="inline-flex items-center gap-2 rounded-md bg-[var(--accent)] text-white text-sm font-medium px-4 py-2 transition-opacity hover:opacity-90 disabled:opacity-50 disabled:pointer-events-none"
         >
           <UploadCloud className="w-4 h-4" strokeWidth={2.25} />
           Chọn file để kiểm tra
         </button>
         {fileName && (
-          <p className="inline-flex items-center gap-1.5 text-sm mt-5 font-mono bg-black/5 dark:bg-white/10 rounded-full px-3 py-1">
+          <p className="inline-flex items-center gap-1.5 text-sm mt-5 font-mono bg-black/5 dark:bg-white/10 rounded px-3 py-1">
             <FileText className="w-3.5 h-3.5" />
             {fileName}
           </p>

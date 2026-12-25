@@ -147,7 +147,7 @@ export default function HistoryPage() {
       {!authReady ? (
         <div className="h-24" />
       ) : !user ? (
-        <div className="rounded-2xl border border-dashed border-black/15 dark:border-white/15 bg-[var(--card)]/50 p-10 text-center flex flex-col items-center gap-3">
+        <div className="rounded-lg border border-dashed border-black/15 dark:border-white/15 bg-[var(--card)] p-10 text-center flex flex-col items-center gap-3">
           <LogIn className="w-6 h-6 text-[var(--accent)]" strokeWidth={2} />
           <p className="font-medium">Bạn cần đăng nhập để xem lịch sử kiểm tra</p>
           <p className="text-sm text-black/50 dark:text-white/50">
@@ -159,7 +159,7 @@ export default function HistoryPage() {
       ) : error ? (
         <p className="text-center text-sm text-red-500 py-10">{error}</p>
       ) : entries.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-black/15 dark:border-white/15 bg-[var(--card)]/50 p-10 text-center">
+        <div className="rounded-lg border border-dashed border-black/15 dark:border-white/15 bg-[var(--card)] p-10 text-center">
           <p className="font-medium">Chưa có lần kiểm tra nào</p>
           <p className="text-sm text-black/50 dark:text-white/50 mt-1">
             Lên trang chủ để kiểm tra văn bản đầu tiên của bạn.
@@ -172,7 +172,7 @@ export default function HistoryPage() {
             return (
               <li
                 key={entry.id}
-                className="rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-sm overflow-hidden"
+                className="rounded-lg border border-[var(--border)] bg-[var(--card)] overflow-hidden"
               >
                 <button
                   type="button"
@@ -219,7 +219,7 @@ export default function HistoryPage() {
           type="button"
           onClick={() => void loadMore(user.uid)}
           disabled={loadingMore}
-          className="self-center text-sm font-medium text-[var(--accent)] bg-[var(--accent-soft)] rounded-full px-4 py-2 transition-all hover:-translate-y-0.5 disabled:opacity-50"
+          className="self-center text-sm font-medium text-[var(--accent)] bg-[var(--accent-soft)] rounded-md px-4 py-2 transition-opacity hover:opacity-80 disabled:opacity-50"
         >
           {loadingMore ? "Đang tải..." : "Xem thêm"}
         </button>
