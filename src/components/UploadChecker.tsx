@@ -295,20 +295,20 @@ export default function UploadChecker() {
           />
 
           {result.paragraphs && result.paragraphs.length > 0 && (
-            <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
+            <div className="rounded-xl border border-[var(--accent)]/25 overflow-hidden">
               <button
                 type="button"
                 onClick={() => setShowPreview((v) => !v)}
-                className="w-full flex items-center gap-2 px-4 py-3 text-sm font-medium text-black/70 dark:text-white/70 hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors"
+                className="w-full flex items-center gap-2 px-4 py-3 text-sm font-medium text-black/70 dark:text-white/70 bg-[var(--accent-soft)] hover:bg-[var(--accent)]/10 transition-colors"
               >
-                <FileText className="w-4 h-4 shrink-0 text-black/40 dark:text-white/40" />
+                <FileText className="w-4 h-4 shrink-0 text-[var(--accent)]" />
                 <span className="flex-1 text-left">
                   {showPreview ? "Ẩn văn bản gốc" : "Xem văn bản gốc (highlight lỗi)"}
                 </span>
-                <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${showPreview ? "rotate-180" : ""}`} />
+                <ChevronDown className={`w-4 h-4 shrink-0 text-[var(--accent)] transition-transform ${showPreview ? "rotate-180" : ""}`} />
               </button>
               {showPreview && (
-                <div className="border-t border-[var(--border)]">
+                <div className="border-t border-[var(--accent)]/15">
                   <DocumentPreview
                     paragraphs={result.paragraphs}
                     highlightIndexes={new Set(focusedRule?.evidenceParagraphIndexes ?? [])}

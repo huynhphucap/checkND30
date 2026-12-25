@@ -166,7 +166,11 @@ việc. Push cả 2 nhánh mỗi lần.
     khi test bằng Playwright - đã xác nhận qua `getComputedStyle` rằng CSS
     `scrollbar-width`/`scrollbar-color` được áp dụng đúng, đây chỉ là giới
     hạn hiển thị của môi trường test, trình duyệt thật (Chrome/Edge/Firefox
-    trên Windows/Mac) sẽ hiển thị đúng như thiết kế.
+    trên Windows/Mac) sẽ hiển thị đúng như thiết kế. Header của panel (nút
+    toggle) dùng nền `bg-[var(--accent-soft)]` + viền `border-[var(--accent)]/25`
+    + icon/chevron màu `text-[var(--accent)]` để "nổi bật" tách biệt hẳn khỏi
+    nền trang xung quanh (khác với các card trung tính khác) - vì đây là khối
+    nút bấm mở/đóng quan trọng cần thu hút sự chú ý, không phải nội dung tĩnh.
 
 ## Lưu ý bảo mật
 KHÔNG BAO GIỜ ghi API key, service-account private key, token hay email
