@@ -171,6 +171,21 @@ việc. Push cả 2 nhánh mỗi lần.
     + icon/chevron màu `text-[var(--accent)]` để "nổi bật" tách biệt hẳn khỏi
     nền trang xung quanh (khác với các card trung tính khác) - vì đây là khối
     nút bấm mở/đóng quan trọng cần thu hút sự chú ý, không phải nội dung tĩnh.
+19. `BatchChecker.tsx` (`/batch`): KHÔNG còn 1 dropdown "Loại văn bản" áp dụng
+    chung cho cả batch (giới hạn cũ - một batch không thể trộn nhiều loại văn
+    bản khác nhau). Mỗi `BatchItem` có `docType: DocType | ""` riêng; file vừa
+    thêm vào list ở trạng thái `docType: ""` và KHÔNG tự động kiểm tra - mỗi
+    dòng file có dropdown riêng, chọn xong mới gọi `checkOne(item, docType)`
+    cho đúng file đó (`setItemDocType`). Có thêm thanh "Đặt loại văn bản cho N
+    file chưa chọn" (tint `--accent-soft`, chỉ hiện khi còn file chưa chọn
+    loại) để gán nhanh 1 loại cho tất cả file còn trống cùng lúc
+    (`applyDocTypeToAll`, chạy qua `runWithConcurrency` như cũ) - dùng khi cả
+    batch cùng 1 loại, không bắt buộc chọn từng file một. Có thể đổi lại loại
+    của 1 file đã kiểm tra xong (dropdown không bị khoá sau khi `status ===
+    "done"`, chỉ khoá khi đang `"checking"`) để kiểm tra lại nếu chọn nhầm.
+    Vì `<select>` không được lồng trong `<button>` (HTML không hợp lệ), đã
+    tách khối mỗi dòng file từ 1 `<button>` bao ngoài thành `<div>` + vùng tên
+    file bấm để mở rộng + nút chevron riêng để thu gọn/mở rộng.
 
 ## Lưu ý bảo mật
 KHÔNG BAO GIỜ ghi API key, service-account private key, token hay email
