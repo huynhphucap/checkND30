@@ -128,18 +128,15 @@ export default function UploadChecker() {
           else e.preventDefault();
         }}
         onClick={() => !loading && inputRef.current?.click()}
-        className={`rounded-lg border border-dashed p-10 md:p-12 text-center transition-colors duration-150 ${
-          loading
-            ? "cursor-wait border-black/10 dark:border-white/10 bg-[var(--card)]"
-            : "cursor-pointer"
-        } ${
-          dragActive
-            ? "border-[var(--accent)] bg-[var(--accent-soft)]"
-            : loading
-              ? ""
-              : "border-black/15 dark:border-white/15 bg-[var(--card)] hover:border-[var(--accent)]/50"
-        }`}
+        className={`relative overflow-hidden rounded-2xl bg-[var(--accent)] p-10 md:p-14 text-center transition-[filter] duration-150 ${
+          loading ? "cursor-wait brightness-95" : "cursor-pointer"
+        } ${dragActive ? "brightness-90" : ""}`}
       >
+        <div
+          className={`absolute inset-3 md:inset-4 rounded-xl border-2 border-dashed pointer-events-none transition-colors ${
+            dragActive ? "border-white/70" : "border-white/30"
+          }`}
+        />
         <input
           ref={inputRef}
           type="file"
@@ -148,37 +145,39 @@ export default function UploadChecker() {
           onChange={onInputChange}
           disabled={loading}
         />
-        <div className="mx-auto mb-4 w-12 h-12 rounded-lg flex items-center justify-center bg-[var(--accent-soft)] text-[var(--accent)]">
-          {loading ? (
-            <Loader2 className="w-6 h-6 animate-spin" strokeWidth={2} />
-          ) : (
-            <UploadCloud className="w-6 h-6" strokeWidth={2} />
+        <div className="relative flex flex-col items-center">
+          <div className="mb-4 w-14 h-14 rounded-full flex items-center justify-center bg-white/15 text-white">
+            {loading ? (
+              <Loader2 className="w-7 h-7 animate-spin" strokeWidth={2} />
+            ) : (
+              <UploadCloud className="w-7 h-7" strokeWidth={2} />
+            )}
+          </div>
+          <p className="font-semibold text-white text-lg">
+            {loading ? "Đang phân tích thể thức văn bản..." : "Kéo thả file .docx vào đây"}
+          </p>
+          <p className="text-sm text-white/75 mt-1 mb-6">
+            {loading ? "Vui lòng chờ trong giây lát" : "Chỉ hỗ trợ file .docx, tối đa 10MB"}
+          </p>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={(e) => {
+              e.stopPropagation();
+              inputRef.current?.click();
+            }}
+            className="inline-flex items-center gap-2 rounded-lg bg-white text-[var(--accent)] text-sm font-semibold px-5 py-2.5 transition-colors hover:bg-white/90 disabled:opacity-50 disabled:pointer-events-none"
+          >
+            <UploadCloud className="w-4 h-4" strokeWidth={2.25} />
+            Chọn file để kiểm tra
+          </button>
+          {fileName && (
+            <p className="flex max-w-full items-center gap-1.5 text-sm mt-5 font-mono bg-white/15 text-white rounded px-3 py-1">
+              <FileText className="w-3.5 h-3.5 shrink-0" />
+              <span className="min-w-0 truncate">{fileName}</span>
+            </p>
           )}
         </div>
-        <p className="font-medium">
-          {loading ? "Đang phân tích thể thức văn bản..." : "Kéo thả file .docx vào đây"}
-        </p>
-        <p className="text-sm text-black/50 dark:text-white/50 mt-1 mb-5">
-          {loading ? "Vui lòng chờ trong giây lát" : "Chỉ hỗ trợ file .docx, tối đa 10MB"}
-        </p>
-        <button
-          type="button"
-          disabled={loading}
-          onClick={(e) => {
-            e.stopPropagation();
-            inputRef.current?.click();
-          }}
-          className="inline-flex items-center gap-2 rounded-md bg-[var(--accent)] text-white text-sm font-medium px-4 py-2 transition-opacity hover:opacity-90 disabled:opacity-50 disabled:pointer-events-none"
-        >
-          <UploadCloud className="w-4 h-4" strokeWidth={2.25} />
-          Chọn file để kiểm tra
-        </button>
-        {fileName && (
-          <p className="inline-flex items-center gap-1.5 text-sm mt-5 font-mono bg-black/5 dark:bg-white/10 rounded px-3 py-1">
-            <FileText className="w-3.5 h-3.5" />
-            {fileName}
-          </p>
-        )}
       </div>
 
       {result && (

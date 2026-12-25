@@ -149,31 +149,36 @@ export default function BatchChecker() {
         onDragLeave={() => setDragActive(false)}
         onDrop={onDrop}
         onClick={() => inputRef.current?.click()}
-        className={`rounded-lg border border-dashed p-10 md:p-12 text-center transition-colors duration-150 cursor-pointer ${
-          dragActive
-            ? "border-[var(--accent)] bg-[var(--accent-soft)]"
-            : "border-black/15 dark:border-white/15 bg-[var(--card)] hover:border-[var(--accent)]/50"
+        className={`relative overflow-hidden rounded-2xl bg-[var(--accent)] p-10 md:p-14 text-center cursor-pointer transition-[filter] duration-150 ${
+          dragActive ? "brightness-90" : ""
         }`}
       >
+        <div
+          className={`absolute inset-3 md:inset-4 rounded-xl border-2 border-dashed pointer-events-none transition-colors ${
+            dragActive ? "border-white/70" : "border-white/30"
+          }`}
+        />
         <input ref={inputRef} type="file" accept=".docx" multiple className="hidden" onChange={onInputChange} />
-        <div className="mx-auto mb-4 w-12 h-12 rounded-lg flex items-center justify-center bg-[var(--accent-soft)] text-[var(--accent)]">
-          <UploadCloud className="w-6 h-6" strokeWidth={2} />
+        <div className="relative flex flex-col items-center">
+          <div className="mb-4 w-14 h-14 rounded-full flex items-center justify-center bg-white/15 text-white">
+            <UploadCloud className="w-7 h-7" strokeWidth={2} />
+          </div>
+          <p className="font-semibold text-white text-lg">Kéo thả nhiều file .docx vào đây</p>
+          <p className="text-sm text-white/75 mt-1 mb-6">
+            Chọn hoặc kéo thả cùng lúc nhiều văn bản để kiểm tra hàng loạt
+          </p>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              inputRef.current?.click();
+            }}
+            className="inline-flex items-center gap-2 rounded-lg bg-white text-[var(--accent)] text-sm font-semibold px-5 py-2.5 transition-colors hover:bg-white/90"
+          >
+            <UploadCloud className="w-4 h-4" strokeWidth={2.25} />
+            Chọn nhiều file để kiểm tra
+          </button>
         </div>
-        <p className="font-medium">Kéo thả nhiều file .docx vào đây</p>
-        <p className="text-sm text-black/50 dark:text-white/50 mt-1 mb-5">
-          Chọn hoặc kéo thả cùng lúc nhiều văn bản để kiểm tra hàng loạt
-        </p>
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            inputRef.current?.click();
-          }}
-          className="inline-flex items-center gap-2 rounded-md bg-[var(--accent)] text-white text-sm font-medium px-4 py-2 transition-opacity hover:opacity-90"
-        >
-          <UploadCloud className="w-4 h-4" strokeWidth={2.25} />
-          Chọn nhiều file để kiểm tra
-        </button>
       </div>
 
       {total > 0 && (

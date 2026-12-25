@@ -105,6 +105,15 @@ việc. Push cả 2 nhánh mỗi lần.
     Card tiêu chí có tint nền nhạt theo màu trạng thái
     (`STATUS_META.bgTintClass` ở `ReportCard.tsx`) để dễ quét mắt. Card tóm
     tắt kết quả dùng `flex-col sm:flex-row` để không vỡ chữ ở mobile.
+14. Khối dropzone upload (`UploadChecker.tsx`, `BatchChecker.tsx`) lấy cảm
+    hứng từ smallpdf.com/pdf-converter: nền `bg-[var(--accent)]` đặc (xanh
+    dương, không dùng đỏ như smallpdf), viền dashed trắng lồng bên trong
+    (`absolute inset-3 border-2 border-dashed border-white/30`), icon trong
+    khung tròn trắng mờ, nút "Chọn file" nền trắng chữ accent. Trang chủ có
+    thêm danh sách tin cậy (dấu check xanh lá, 3 cột) và panel "Cách hoạt
+    động" (4 bước đánh số, nền `--accent-soft`, viền trái `border-l-4
+    border-[var(--accent)]`) ngay dưới dropzone — đây là 2 section mới,
+    không phải phần của `ReportCard`.
 
 ## Lưu ý bảo mật
 KHÔNG BAO GIỜ ghi API key, service-account private key, token hay email
