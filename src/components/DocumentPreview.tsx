@@ -27,7 +27,7 @@ export default function DocumentPreview({
   }, [highlightIndexes]);
 
   return (
-    <div className="max-h-[32rem] overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--card)] p-4 flex flex-col gap-0.5 text-sm font-mono whitespace-pre-wrap">
+    <div className="custom-scrollbar max-h-[32rem] overflow-y-auto bg-[var(--background)] p-4 flex flex-col gap-0.5 text-sm font-mono leading-relaxed whitespace-pre-wrap">
       {paragraphs.map((text, i) => {
         const highlighted = highlightIndexes.has(i);
         const isBlank = text.trim().length === 0;

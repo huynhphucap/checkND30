@@ -7,6 +7,7 @@
   --accent-soft: #eff6ff;
   --card: #ffffff;
   --border: rgba(24, 24, 27, 0.1);
+  --scrollbar-thumb: rgba(24, 24, 27, 0.18);
 }
 
 @theme inline {
@@ -25,6 +26,7 @@
     --accent-soft: rgba(59, 130, 246, 0.14);
     --card: #18181b;
     --border: rgba(244, 244, 245, 0.1);
+    --scrollbar-thumb: rgba(244, 244, 245, 0.18);
   }
 }
 
@@ -47,6 +49,31 @@ body {
 
 .animate-fade-in-up {
   animation: fade-in-up 0.35s ease-out both;
+}
+
+/* Thanh cuộn tuỳ biến (mảnh, bo tròn, đổi màu accent khi hover) thay cho thanh cuộn mặc định
+   của trình duyệt - dùng cho các vùng scroll riêng (VD panel xem văn bản gốc). */
+.custom-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 9999px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: var(--accent);
 }
 
 /* In báo cáo (nút "Tải PDF"): chỉ hiện đúng 1 khối được đánh dấu .print-only-this, ẩn

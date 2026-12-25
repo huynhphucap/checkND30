@@ -295,21 +295,26 @@ export default function UploadChecker() {
           />
 
           {result.paragraphs && result.paragraphs.length > 0 && (
-            <div className="flex flex-col gap-2">
+            <div className="rounded-xl border border-[var(--border)] bg-[var(--card)] overflow-hidden">
               <button
                 type="button"
                 onClick={() => setShowPreview((v) => !v)}
-                className="self-start inline-flex items-center gap-1.5 text-sm font-medium text-black/60 dark:text-white/60 hover:text-[var(--accent)] transition-colors"
+                className="w-full flex items-center gap-2 px-4 py-3 text-sm font-medium text-black/70 dark:text-white/70 hover:bg-black/[0.03] dark:hover:bg-white/[0.03] transition-colors"
               >
-                <ChevronDown className={`w-4 h-4 transition-transform ${showPreview ? "rotate-180" : ""}`} />
-                {showPreview ? "Ẩn văn bản gốc" : "Xem văn bản gốc (highlight lỗi)"}
+                <FileText className="w-4 h-4 shrink-0 text-black/40 dark:text-white/40" />
+                <span className="flex-1 text-left">
+                  {showPreview ? "Ẩn văn bản gốc" : "Xem văn bản gốc (highlight lỗi)"}
+                </span>
+                <ChevronDown className={`w-4 h-4 shrink-0 transition-transform ${showPreview ? "rotate-180" : ""}`} />
               </button>
               {showPreview && (
-                <DocumentPreview
-                  paragraphs={result.paragraphs}
-                  highlightIndexes={new Set(focusedRule?.evidenceParagraphIndexes ?? [])}
-                  highlightStatus={focusedRule?.status ?? null}
-                />
+                <div className="border-t border-[var(--border)]">
+                  <DocumentPreview
+                    paragraphs={result.paragraphs}
+                    highlightIndexes={new Set(focusedRule?.evidenceParagraphIndexes ?? [])}
+                    highlightStatus={focusedRule?.status ?? null}
+                  />
+                </div>
               )}
             </div>
           )}

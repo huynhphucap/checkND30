@@ -152,6 +152,21 @@ việc. Push cả 2 nhánh mỗi lần.
     trang chủ, kiểm tra 1 file - không áp dụng cho `/batch`). Chỉ hiện với
     người dùng đã đăng nhập (ẩn danh không có lịch sử nên `previousCheck`
     luôn `null`).
+18. Panel "Xem văn bản gốc" (`DocumentPreview.tsx`, dùng trong
+    `UploadChecker.tsx`) gộp nút toggle + nội dung thành **1 card thống
+    nhất** (`rounded-xl border` bọc ngoài, header là nút bấm full-width, nội
+    dung cuộn nằm trong `border-t`) thay vì nút nổi phía trên 1 box riêng.
+    Nội dung cuộn dùng `bg-[var(--background)]` (khác tông với
+    `bg-[var(--card)]` của header) để tạo cảm giác "trũng xuống" như
+    textarea/code viewport. Thanh cuộn dùng class `.custom-scrollbar`
+    (`globals.css`, biến `--scrollbar-thumb`) - mảnh, bo tròn, chuyển màu
+    accent khi hover, thay thanh cuộn mặc định của trình duyệt. Lưu ý:
+    Chromium chạy trong sandbox dev (Xvfb, không có GTK theme chuẩn) có
+    thể hiển thị thanh cuộn gốc hệ điều hành thay vì áp dụng đúng CSS này
+    khi test bằng Playwright - đã xác nhận qua `getComputedStyle` rằng CSS
+    `scrollbar-width`/`scrollbar-color` được áp dụng đúng, đây chỉ là giới
+    hạn hiển thị của môi trường test, trình duyệt thật (Chrome/Edge/Firefox
+    trên Windows/Mac) sẽ hiển thị đúng như thiết kế.
 
 ## Lưu ý bảo mật
 KHÔNG BAO GIỜ ghi API key, service-account private key, token hay email
