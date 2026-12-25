@@ -23,10 +23,22 @@ export default function UploadChecker() {
   const [loading, setLoading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [result, setResult] = useState<CheckResponse | null>(null);
-  const [docType, setDocType] = useState<DocType>("cong_van");
+  const [docType, setDocType] = useState<DocType | "">("");
+  const [docTypeError, setDocTypeError] = useState(false);
   const [focusedRule, setFocusedRule] = useState<RuleResult | null>(null);
   const [showPreview, setShowPreview] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  function validateDocType(): boolean {
+    if (docType === "") {
+      setDocTypeError(true);
+      toast.error("Vui lòng chọn loại văn bản", {
+        description: "Chọn Công văn hoặc Quyết định trước khi kiểm tra.",
+      });
+      return false;
+    }
+    return true;
+  }
 
   async function handleFile(file: File) {
     if (!file.name.toLowerCase().endsWith(".docx")) {
@@ -92,6 +104,7 @@ export default function UploadChecker() {
   function onDrop(e: React.DragEvent<HTMLDivElement>) {
     e.preventDefault();
     setDragActive(false);
+    if (!validateDocType()) return;
     const file = e.dataTransfer.files?.[0];
     if (file) void handleFile(file);
   }
@@ -105,10 +118,20 @@ export default function UploadChecker() {
         <select
           id="doc-type-select"
           value={docType}
-          onChange={(e) => setDocType(e.target.value as DocType)}
+          onChange={(e) => {
+            setDocType(e.target.value as DocType);
+            setDocTypeError(false);
+          }}
           disabled={loading}
-          className="text-sm font-medium rounded-md bg-[var(--card)] border border-[var(--border)] px-3 py-1.5 focus:outline-none focus:ring-2 focus:ring-[var(--accent)]/30 focus:border-[var(--accent)]"
+          className={`text-sm font-medium rounded-md bg-[var(--card)] border px-3 py-1.5 focus:outline-none focus:ring-2 ${
+            docTypeError
+              ? "border-red-500 ring-2 ring-red-500/30"
+              : "border-[var(--border)] focus:ring-[var(--accent)]/30 focus:border-[var(--accent)]"
+          }`}
         >
+          <option value="" disabled>
+            -- Chọn loại văn bản --
+          </option>
           {DOC_TYPE_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
               {opt.label}
@@ -116,6 +139,11 @@ export default function UploadChecker() {
           ))}
         </select>
       </div>
+      {docTypeError && (
+        <p className="-mt-4 text-center text-sm font-medium text-red-600 dark:text-red-400">
+          Vui lòng chọn loại văn bản trước khi kiểm tra
+        </p>
+      )}
 
       <div
         onDragOver={(e) => {
@@ -127,7 +155,9 @@ export default function UploadChecker() {
           if (!loading) onDrop(e);
           else e.preventDefault();
         }}
-        onClick={() => !loading && inputRef.current?.click()}
+        onClick={() => {
+          if (!loading && validateDocType()) inputRef.current?.click();
+        }}
         className={`relative overflow-hidden rounded-2xl bg-[var(--accent)] p-10 md:p-14 text-center transition-[filter] duration-150 ${
           loading ? "cursor-wait brightness-95" : "cursor-pointer"
         } ${dragActive ? "brightness-90" : ""}`}
@@ -164,7 +194,7 @@ export default function UploadChecker() {
             disabled={loading}
             onClick={(e) => {
               e.stopPropagation();
-              inputRef.current?.click();
+              if (validateDocType()) inputRef.current?.click();
             }}
             className="inline-flex items-center gap-2 rounded-lg bg-white text-[var(--accent)] text-sm font-semibold px-5 py-2.5 transition-colors hover:bg-white/90 disabled:opacity-50 disabled:pointer-events-none"
           >
@@ -186,7 +216,7 @@ export default function UploadChecker() {
             fileName={result.fileName}
             report={result.report}
             docTypeLabel={DOC_TYPE_LABELS[result.report.docType]}
-            onRetry={() => inputRef.current?.click()}
+            onRetry={() => validateDocType() && inputRef.current?.click()}
             headerActions={<ShareButton fileName={result.fileName} report={result.report} />}
             onRuleFocus={
               result.paragraphs

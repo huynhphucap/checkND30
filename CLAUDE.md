@@ -114,6 +114,14 @@ việc. Push cả 2 nhánh mỗi lần.
     động" (4 bước đánh số, nền `--accent-soft`, viền trái `border-l-4
     border-[var(--accent)]`) ngay dưới dropzone — đây là 2 section mới,
     không phải phần của `ReportCard`.
+15. Dropdown "Loại văn bản" (`UploadChecker.tsx`, `BatchChecker.tsx`) **bắt
+    buộc chọn** — state khởi tạo `docType: DocType | "" = ""`, option đầu
+    là placeholder `value=""` disabled. Hàm `validateDocType()` chặn ở mọi
+    điểm vào (click dropzone, click nút "Chọn file", kéo-thả file, nút
+    "Sửa xong, kiểm tra lại"): nếu chưa chọn thì KHÔNG mở file picker /
+    KHÔNG xử lý file, viền dropdown chuyển đỏ (`border-red-500`) + hiện
+    dòng chữ đỏ dưới dropdown + toast lỗi. Lỗi tự xoá khi người dùng chọn
+    lại giá trị hợp lệ.
 
 ## Lưu ý bảo mật
 KHÔNG BAO GIỜ ghi API key, service-account private key, token hay email
